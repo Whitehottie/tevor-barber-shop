@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../data/store';
-import { PawPrintIcon, AlertCircleIcon, ArrowLeftIcon } from 'lucide-react';
+import { BARBER_SPECIALTIES } from '../../lib/bookingConstants';
+import { ScissorsIcon, AlertCircleIcon, ArrowLeftIcon } from 'lucide-react';
 
 export function CreateProvider() {
   const [name, setName] = useState('');
@@ -11,7 +12,7 @@ export function CreateProvider() {
   const [specialty, setSpecialty] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  
+
   const [submitting, setSubmitting] = useState(false);
   const { createProvider } = useApp();
   const navigate = useNavigate();
@@ -34,10 +35,10 @@ export function CreateProvider() {
         password,
         phone,
         role: 'provider',
-        specialty: specialty || 'General Practice'
+        specialty: specialty || BARBER_SPECIALTIES[0]
       });
 
-      setSuccess('Provider account and veterinarian profile created successfully!');
+      setSuccess('Barber account and profile created successfully!');
 
       setName('');
       setEmail('');
@@ -49,7 +50,7 @@ export function CreateProvider() {
         navigate('/admin/staff');
       }, 2000);
     } catch {
-      setError('An error occurred while creating the provider account');
+      setError('An error occurred while creating the barber account');
     } finally {
       setSubmitting(false);
     }
@@ -60,8 +61,7 @@ export function CreateProvider() {
       <div className="mb-6">
         <button
           onClick={() => navigate('/admin/dashboard')}
-          className="flex items-center text-gray-600 hover:text-gray-900 transition"
-        >
+          className="flex items-center text-gray-600 hover:text-gray-900 transition">
           <ArrowLeftIcon className="h-4 w-4 mr-2" />
           Back to Dashboard
         </button>
@@ -70,10 +70,12 @@ export function CreateProvider() {
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
-            <PawPrintIcon className="h-12 w-12 text-amber-500" />
+            <ScissorsIcon className="h-12 w-12 text-amber-500" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Create Provider Account</h1>
-          <p className="text-gray-600 mt-2">Add a new veterinary staff member and their doctor profile to the clinic</p>
+          <h1 className="text-2xl font-bold text-gray-900">Create Barber Account</h1>
+          <p className="text-gray-600 mt-2">
+            Add a new barber and their stylist profile to the shop
+          </p>
         </div>
 
         {error && (
@@ -103,30 +105,25 @@ export function CreateProvider() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                placeholder="Dr. Jane Smith"
+                placeholder="e.g. Trevor"
               />
             </div>
 
             <div>
               <label htmlFor="specialty" className="block text-sm font-medium text-gray-700 mb-1">
-                Medical Specialty
+                Specialty
               </label>
               <select
                 id="specialty"
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-              >
-                <option value="">Select Specialty</option>
-                <option value="General Practice">General Practice</option>
-                <option value="Surgery & Emergency Care">Surgery & Emergency Care</option>
-                <option value="Dentistry">Dentistry</option>
-                <option value="Dermatology">Dermatology</option>
-                <option value="Ophthalmology">Ophthalmology</option>
-                <option value="Cardiology">Cardiology</option>
-                <option value="Oncology">Oncology</option>
-                <option value="Neurology">Neurology</option>
-                <option value="Exotic Animal Medicine">Exotic Animal Medicine</option>
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent">
+                <option value="">Select specialty</option>
+                {BARBER_SPECIALTIES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -157,7 +154,7 @@ export function CreateProvider() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-              placeholder="provider@clinic.com"
+              placeholder="barber@shop.com"
             />
           </div>
 
@@ -175,10 +172,10 @@ export function CreateProvider() {
               placeholder="Minimum 6 characters"
             />
             <p className="text-xs text-gray-500 mt-1">
-              Provider will be able to change this password after first login
+              Barber can change this password after first login
             </p>
             <p className="text-xs text-gray-500 mt-1">
-              A veterinarian profile will be automatically created with the selected specialty
+              A barber profile will be created with the selected specialty
             </p>
           </div>
 
@@ -186,15 +183,13 @@ export function CreateProvider() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 bg-amber-500 text-white py-3 rounded-lg font-semibold hover:bg-amber-600 transition disabled:opacity-60"
-            >
-              {submitting ? 'Creating...' : 'Create Provider Account'}
+              className="flex-1 bg-amber-500 text-white py-3 rounded-lg font-semibold hover:bg-amber-600 transition disabled:opacity-60">
+              {submitting ? 'Creating...' : 'Create Barber Account'}
             </button>
             <button
               type="button"
               onClick={() => navigate('/admin/dashboard')}
-              className="flex-1 bg-gray-200 text-gray-800 py-3 rounded-lg font-semibold hover:bg-gray-300 transition"
-            >
+              className="flex-1 bg-gray-200 text-gray-800 py-3 rounded-lg font-semibold hover:bg-gray-300 transition">
               Cancel
             </button>
           </div>

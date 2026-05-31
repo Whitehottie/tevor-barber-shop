@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useApp } from '../../data/store';
-import { SearchIcon, MailIcon, PhoneIcon, PawPrintIcon } from 'lucide-react';
+import { SearchIcon, MailIcon, PhoneIcon, UserIcon } from 'lucide-react';
 export function ManageClients() {
-  const { users, pets } = useApp();
+  const { users, appointments } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const clients = users.filter((u) => u.role === 'client');
   const filteredClients = clients.filter(
@@ -26,7 +26,7 @@ export function ManageClients() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Manage Clients</h1>
         <p className="text-gray-600 mt-2">
-          View and manage pet owner accounts.
+          View and manage client accounts.
         </p>
       </div>
 
@@ -50,13 +50,15 @@ export function ManageClients() {
               <tr className="bg-gray-50 text-gray-500 text-sm uppercase tracking-wider border-b border-gray-200">
                 <th className="px-6 py-4 font-medium">Client Name</th>
                 <th className="px-6 py-4 font-medium">Contact Info</th>
-                <th className="px-6 py-4 font-medium">Registered Pets</th>
+                <th className="px-6 py-4 font-medium">Appointments</th>
                 <th className="px-6 py-4 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {filteredClients.map((client) => {
-                const clientPets = pets.filter((p) => p.ownerId === client.id);
+                const clientAppointments = appointments.filter(
+                  (a) => a.ownerId === client.id
+                );
                 return (
                   <tr key={client.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -80,11 +82,10 @@ export function ManageClients() {
                     <td className="px-6 py-4">
                       <div className="flex items-center space-x-2">
                         <span className="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-1 rounded-full">
-                          {clientPets.length}
+                          {clientAppointments.length}
                         </span>
                         <span className="text-sm text-gray-600">
-                          {clientPets.map((p) => p.name).join(', ') ||
-                          'No pets'}
+                          total booked
                         </span>
                       </div>
                     </td>

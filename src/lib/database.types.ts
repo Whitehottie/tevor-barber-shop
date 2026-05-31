@@ -1,6 +1,8 @@
 export type UserRole = 'client' | 'provider' | 'admin';
 
 export type AppointmentStatus =
+  | 'pending'
+  | 'confirmed'
   | 'upcoming'
   | 'completed'
   | 'cancelled'
@@ -85,7 +87,7 @@ export interface Database {
           active?: boolean;
         };
       };
-      veterinarians: {
+      barbers: {
         Row: {
           id: string;
           user_id: string | null;
@@ -110,7 +112,7 @@ export interface Database {
           pet_id: string;
           owner_id: string;
           service_id: string;
-          veterinarian_id: string;
+          barber_id: string;
           date: string;
           time: string;
           status: AppointmentStatus;
@@ -123,7 +125,7 @@ export interface Database {
           pet_id: string;
           owner_id: string;
           service_id: string;
-          veterinarian_id: string;
+          barber_id: string;
           date: string;
           time: string;
           status?: AppointmentStatus;
@@ -133,7 +135,7 @@ export interface Database {
         Update: {
           pet_id?: string;
           service_id?: string;
-          veterinarian_id?: string;
+          Barber_id?: string;
           date?: string;
           time?: string;
           status?: AppointmentStatus;

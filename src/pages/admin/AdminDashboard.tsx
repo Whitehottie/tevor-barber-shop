@@ -5,15 +5,21 @@ import { useApp } from '../../data/store';
 import {
   CalendarIcon,
   UsersIcon,
-  PawPrintIcon,
+  ScissorsIcon,
   SettingsIcon,
   TrendingUpIcon,
   ActivityIcon } from
 'lucide-react';
+import { isLegacyVetService } from '../../lib/bookingConstants';
+
 export function AdminDashboard() {
-  const { appointments, users, pets, services } = useApp();
+  const { appointments, users, services } = useApp();
+  const shopAppointments = appointments.filter((a) => {
+    const svc = services.find((s) => s.id === a.serviceId);
+    return !svc || !isLegacyVetService(svc.name);
+  });
   const today = new Date().toISOString().split('T')[0];
-  const todayAppointments = appointments.filter((a) => a.date === today);
+  const todayAppointments = shopAppointments.filter((a) => a.date === today);
   const clients = users.filter((u) => u.role === 'client');
   const staff = users.filter((u) => u.role === 'provider');
   const stats = [
@@ -30,9 +36,9 @@ export function AdminDashboard() {
     color: 'bg-blue-500'
   },
   {
-    name: 'Total Pets',
-    value: pets.length,
-    icon: PawPrintIcon,
+    name: 'Total Appointments',
+    value: shopAppointments.length,
+    icon: ScissorsIcon,
     color: 'bg-green-500'
   },
   {
@@ -42,7 +48,7 @@ export function AdminDashboard() {
     color: 'bg-purple-500'
   }];
 
-  const recentActivity = appointments.
+  const recentActivity = shopAppointments.
   sort(
     (a, b) =>
     new Date(`${b.date}T${b.time}`).getTime() -
@@ -62,9 +68,9 @@ export function AdminDashboard() {
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Clinic Dashboard</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Shop Dashboard</h1>
         <p className="text-gray-600 mt-2">
-          Overview of clinic operations and system metrics.
+          Overview of barbershop operations and booking metrics.
         </p>
       </div>
 
@@ -102,7 +108,6 @@ export function AdminDashboard() {
             </div>
             <div className="divide-y divide-gray-100">
               {recentActivity.map((appointment) => {
-                const pet = pets.find((p) => p.id === appointment.petId);
                 const owner = users.find((u) => u.id === appointment.ownerId);
                 return (
                   <div
@@ -111,14 +116,11 @@ export function AdminDashboard() {
                     
                     <div className="flex items-center space-x-4">
                       <div className="bg-gray-100 rounded-full p-2">
-                        <PawPrintIcon className="h-5 w-5 text-gray-500" />
+                        <ScissorsIcon className="h-5 w-5 text-gray-500" />
                       </div>
                       <div>
                         <p className="font-medium text-gray-900">
-                          {pet?.name}{' '}
-                          <span className="text-gray-500 font-normal text-sm">
-                            ({owner?.name})
-                          </span>
+                          {owner?.name ?? 'Client'}
                         </p>
                         <p className="text-sm text-gray-500">
                           {new Date(appointment.date).toLocaleDateString()} at{' '}
@@ -168,7 +170,7 @@ export function AdminDashboard() {
                 Manage Staff
               </h3>
               <p className="text-sm text-gray-500 mt-1">
-                View and manage veterinary staff
+                View and manage barbers
               </p>
             </Link>
 
@@ -182,10 +184,10 @@ export function AdminDashboard() {
                 </div>
               </div>
               <h3 className="text-lg font-semibold text-gray-900">
-                Create Provider
+                Add Barber
               </h3>
               <p className="text-sm text-gray-500 mt-1">
-                Add new veterinary staff member
+                Create a new barber login
               </p>
             </Link>
 
@@ -202,7 +204,7 @@ export function AdminDashboard() {
                 Manage Services
               </h3>
               <p className="text-sm text-gray-500 mt-1">
-                Configure clinic offerings
+                Configure shop services
               </p>
             </Link>
           </div>
@@ -223,9 +225,9 @@ export function AdminDashboard() {
                 <p className="text-amber-100 text-sm">Completion Rate</p>
                 <p className="text-2xl font-bold">
                   {Math.round(
-                    appointments.filter((a) => a.status === 'completed').
+                    shopAppointments.filter((a) => a.status === 'completed').
                     length /
-                    appointments.length *
+                    shopAppointments.length *
                     100 || 0
                   )}
                   %

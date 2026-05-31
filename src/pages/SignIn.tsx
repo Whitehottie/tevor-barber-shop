@@ -1,7 +1,9 @@
 ﻿import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../data/store';
-import { PawPrintIcon, AlertCircleIcon } from 'lucide-react';
+import { ScissorsIcon, AlertCircleIcon } from 'lucide-react';
+import { BRAND_NAME } from '../lib/bookingConstants';
+import { dashboardPathForRole } from '../lib/routing';
 
 export function SignIn() {
   const [email, setEmail] = useState('');
@@ -22,17 +24,7 @@ export function SignIn() {
     try {
       const user = await signIn(email, password);
       if (user) {
-        switch (user.role) {
-          case 'client':
-            navigate('/client/dashboard');
-            break;
-          case 'provider':
-            navigate('/provider/dashboard');
-            break;
-          case 'admin':
-            navigate('/admin/dashboard');
-            break;
-        }
+        navigate(dashboardPathForRole(user.role));
       } else {
         setError('Invalid email or password');
       }
@@ -46,21 +38,21 @@ export function SignIn() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-stone-950 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full">
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
-              <PawPrintIcon className="h-16 w-16 text-amber-500" />
+              <ScissorsIcon className="h-16 w-16 text-amber-400" />
             </div>
             <h2 className="text-3xl font-bold text-gray-900">Welcome Back</h2>
-            <p className="text-gray-600 mt-2">Sign in to your PawBook account</p>
+            <p className="text-gray-600 mt-2">Sign in to {BRAND_NAME}</p>
           </div>
 
           {error && (
-            <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-3 flex items-center space-x-2 text-red-700">
-              <AlertCircleIcon className="h-5 w-5 flex-shrink-0" />
-              <span className="text-sm">{error}</span>
+            <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-3 flex items-start space-x-2 text-red-700">
+              <AlertCircleIcon className="h-5 w-5 flex-shrink-0 mt-0.5" />
+              <span className="text-sm whitespace-pre-line">{error}</span>
             </div>
           )}
 

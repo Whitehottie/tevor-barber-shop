@@ -9,7 +9,6 @@ import { SignUp } from './pages/SignUp';
 import { ClientDashboard } from './pages/client/ClientDashboard';
 import { BookAppointment } from './pages/client/BookAppointment';
 import { MyAppointments } from './pages/client/MyAppointments';
-import { MyPets } from './pages/client/MyPets';
 import { ProviderDashboard } from './pages/provider/ProviderDashboard';
 import { AppointmentDetail } from './pages/provider/AppointmentDetail';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
@@ -17,10 +16,10 @@ import { CreateProvider } from './pages/admin/CreateProvider';
 import { ManageSchedule } from './pages/provider/ManageSchedule';
 import { ManageAppointments } from './pages/admin/ManageAppointments';
 import { ManageClients } from './pages/admin/ManageClients';
-import { ManagePets } from './pages/admin/ManagePets';
 import { ManageStaff } from './pages/admin/ManageStaff';
 import { ManageServices } from './pages/admin/ManageServices';
 import { Reports } from './pages/admin/Reports';
+import { Settings } from './pages/Settings';
 export function App() {
   return (
     <AppProvider>
@@ -56,16 +55,15 @@ export function App() {
                   <MyAppointments />
                 </ProtectedRoute>
               } />
-            
+
             <Route
-              path="/client/pets"
+              path="/client/settings"
               element={
-              <ProtectedRoute allowedRoles={['client']}>
-                  <MyPets />
+                <ProtectedRoute allowedRoles={['client']}>
+                  <Settings />
                 </ProtectedRoute>
               } />
             
-
             {/* Provider Routes */}
             <Route
               path="/provider/dashboard"
@@ -89,6 +87,15 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['provider']}>
                   <ManageSchedule />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/provider/settings"
+              element={
+                <ProtectedRoute allowedRoles={['provider']}>
+                  <Settings />
                 </ProtectedRoute>
               }
             />
@@ -127,14 +134,6 @@ export function App() {
               } />
             
             <Route
-              path="/admin/pets"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <ManagePets />
-                </ProtectedRoute>
-              } />
-            
-            <Route
               path="/admin/staff"
               element={
               <ProtectedRoute allowedRoles={['admin']}>
@@ -157,7 +156,14 @@ export function App() {
                   <Reports />
                 </ProtectedRoute>
               } />
-            
+
+            <Route
+              path="/admin/settings"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <Settings />
+                </ProtectedRoute>
+              } />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -17,7 +17,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('PawBook render error:', error, info.componentStack);
+    console.error('Barbershop app render error:', error, info.componentStack);
   }
 
   render() {

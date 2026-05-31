@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useApp } from '../../data/store';
 import { Edit2Icon, CheckIcon, XIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { isLegacyVetService } from '../../lib/bookingConstants';
+
 export function ManageServices() {
   const { services, updateService, addService, deleteService } = useApp();
+  const shopServices = services.filter((s) => !isLegacyVetService(s.name));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
     name: '',
@@ -13,7 +16,7 @@ export function ManageServices() {
   const [newServiceForm, setNewServiceForm] = useState({
     name: '',
     duration: 30,
-    price: 2900,
+    price: 350,
     active: true
   });
   const [showAddForm, setShowAddForm] = useState(false);
@@ -40,7 +43,7 @@ export function ManageServices() {
       setNewServiceForm({
         name: '',
         duration: 30,
-        price: 50,
+        price: 350,
         active: true
       });
       setShowAddForm(false);
@@ -67,7 +70,7 @@ export function ManageServices() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Manage Services</h1>
           <p className="text-gray-600 mt-2">
-            Configure clinic offerings, durations, and pricing.
+            Configure shop services, durations, and pricing.
           </p>
         </div>
         <button
@@ -114,7 +117,7 @@ export function ManageServices() {
               <button
                 onClick={() => {
                   setShowAddForm(false);
-                  setNewServiceForm({ name: '', duration: 30, price: 2900, active: true });
+                  setNewServiceForm({ name: '', duration: 30, price: 350, active: true });
                 }}
                 className="flex-1 bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold hover:bg-gray-400 transition"
               >
@@ -137,7 +140,14 @@ export function ManageServices() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {services.map((service) =>
+            {shopServices.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                  No services yet. Add your first service above.
+                </td>
+              </tr>
+            )}
+            {shopServices.map((service) =>
             <tr
               key={service.id}
               className={

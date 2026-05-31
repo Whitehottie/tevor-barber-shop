@@ -1,3 +1,4 @@
+/** Documented static admin — created in Supabase via `npm run seed:admin` */
 export interface AdminAccount {
   id: string;
   email: string;
@@ -9,19 +10,13 @@ export interface AdminAccount {
 
 export const staticAdminAccounts: AdminAccount[] = [
   {
-    id: 'admin-1',
-    email: 'admin@pawbook.com',
+    id: 'admin-trevors',
+    email: 'admin@tevors.com',
     password: 'admin123',
-    name: 'System Administrator',
-    phone: '555-0001',
-    role: 'admin'
-  },
-  {
-    id: 'admin-2', 
-    email: 'clinic.manager@pawbook.com',
-    password: 'manager123',
-    name: 'Clinic Manager',
-    phone: '555-0002',
+    name: "Trevor's Shop Admin",
+    phone: '555-0100',
     role: 'admin'
   }
 ];
+
+export const DEFAULT_ADMIN = staticAdminAccounts[0];

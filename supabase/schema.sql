@@ -1,4 +1,4 @@
--- PawBook Supabase schema
+-- Trevor's Barbershop Supabase schema (barber appointment system)
 -- Run in Supabase Dashboard → SQL Editor
 
 -- Extensions
@@ -36,24 +36,35 @@ create table if not exists public.services (
   active boolean not null default true
 );
 
--- Veterinarians
-create table if not exists public.veterinarians (
+-- Barbers
+create table if not exists public.barbers (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references public.profiles (id) on delete set null,
   name text not null,
-  specialty text not null default 'General Practice'
+  specialty text not null default 'Classic Cuts',
+  is_online boolean not null default false,
+  accepting_bookings boolean not null default true,
+  availability_mode text not null default 'upcoming'
+    check (availability_mode in ('offline', 'online_now', 'today', 'upcoming')),
+  accept_today boolean not null default false,
+  accept_upcoming boolean not null default true,
+  off_duty_dates jsonb not null default '[]'::jsonb,
+  slot_interval_minutes integer not null default 30
+    check (slot_interval_minutes between 5 and 120),
+  session_start_time text not null default '9:00 AM',
+  session_end_time text not null default '4:00 PM'
 );
 
 -- Appointments
 create table if not exists public.appointments (
   id uuid primary key default gen_random_uuid(),
-  pet_id uuid not null references public.pets (id) on delete cascade,
+  pet_id uuid references public.pets (id) on delete set null,
   owner_id uuid not null references public.profiles (id) on delete cascade,
   service_id uuid not null references public.services (id) on delete restrict,
-  veterinarian_id uuid not null references public.veterinarians (id) on delete restrict,
+  barber_id uuid not null references public.barbers (id) on delete restrict,
   date text not null,
   time text not null,
-  status text not null check (status in ('upcoming', 'completed', 'cancelled', 'checked-in')) default 'upcoming',
+  status text not null check (status in ('pending', 'confirmed', 'upcoming', 'completed', 'cancelled', 'checked-in')) default 'pending',
   notes text,
   visit_notes text,
   created_at timestamptz not null default now()
@@ -128,7 +139,7 @@ $$;
 alter table public.profiles enable row level security;
 alter table public.pets enable row level security;
 alter table public.services enable row level security;
-alter table public.veterinarians enable row level security;
+alter table public.barbers enable row level security;
 alter table public.appointments enable row level security;
 
 -- Profiles policies
@@ -193,17 +204,37 @@ create policy "services_admin_write"
   using (public.is_admin())
   with check (public.is_admin());
 
--- Veterinarians policies
-create policy "veterinarians_select_authenticated"
-  on public.veterinarians for select
+-- Barbers policies
+create policy "barbers_select_authenticated"
+  on public.barbers for select
   to authenticated
   using (true);
 
-create policy "veterinarians_admin_write"
-  on public.veterinarians for all
+create policy "barbers_admin_write"
+  on public.barbers for all
   to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+create policy "barbers_update_own"
+  on public.barbers for update
+  to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+create policy "barbers_insert_own"
+  on public.barbers for insert
+  to authenticated
+  with check (public.is_provider() and user_id = auth.uid());
+
+create policy "barbers_update_link"
+  on public.barbers for update
+  to authenticated
+  using (
+    public.is_provider()
+    and (user_id is null or user_id = auth.uid())
+  )
+  with check (user_id = auth.uid());
 
 -- Appointments policies
 create policy "appointments_select"
@@ -212,7 +243,12 @@ create policy "appointments_select"
   using (
     owner_id = auth.uid()
     or public.is_admin()
-    or public.is_provider()
+    or (
+      public.is_provider()
+      and barber_id in (
+        select id from public.barbers where user_id = auth.uid()
+      )
+    )
   );
 
 create policy "appointments_insert"
@@ -234,31 +270,27 @@ create policy "appointments_delete_admin"
   to authenticated
   using (public.is_admin());
 
+create policy "appointments_delete_owner"
+  on public.appointments for delete
+  to authenticated
+  using (owner_id = auth.uid());
+
+create policy "appointments_delete_provider"
+  on public.appointments for delete
+  to authenticated
+  using (
+    public.is_provider()
+    and barber_id in (
+      select id from public.barbers where user_id = auth.uid()
+    )
+  );
+
 -- Seed services (only if table is empty)
 insert into public.services (name, duration, price, active)
 select * from (values
-  ('Wellness Exam', 30, 2900, true),
-  ('Vaccination', 20, 2030, true),
-  ('Dental Cleaning', 60, 8700, true),
-  ('Spay/Neuter Surgery', 90, 14500, true),
-  ('Microchipping', 15, 2610, true),
-  ('Flea & Tick Treatment', 20, 1740, true),
-  ('Deworming', 15, 1450, true),
-  ('Blood Work / Lab Tests', 30, 4930, true),
-  ('X-Ray / Imaging', 45, 6960, true),
-  ('Emergency Care', 60, 11600, true),
-  ('Grooming', 45, 3190, true),
-  ('Nail Trimming', 15, 1160, true),
-  ('Ear Cleaning', 15, 1450, true),
-  ('Allergy Testing', 30, 5510, true),
-  ('Nutritional Counseling', 30, 2320, true)
+  ('Hair cut', 30, 350, true)
 ) as s(name, duration, price, active)
 where not exists (select 1 from public.services limit 1);
 
--- Seed veterinarians (no linked user until provider account is created)
-insert into public.veterinarians (name, specialty)
-select * from (values
-  ('Dr. Sarah Mitchell', 'General Practice'),
-  ('Dr. James Chen', 'Surgery & Emergency Care')
-) as v(name, specialty)
-where not exists (select 1 from public.veterinarians limit 1);
+-- Barbers are created via Admin → Add Barber (auth + barbers row).
+-- Do not seed unlinked barber rows — they appear as bookable "ghost" barbers.

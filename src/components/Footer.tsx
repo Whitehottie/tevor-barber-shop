@@ -1,89 +1,72 @@
 import React from 'react';
-import { PawPrintIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ScissorsIcon } from 'lucide-react';
+import { BRAND_NAME, BRAND_TAGLINE } from '../lib/bookingConstants';
+
 export function Footer() {
   return (
-    <footer className="bg-gray-900 text-white">
+    <footer className="bg-stone-950 border-t border-stone-800 text-stone-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="col-span-1">
             <div className="flex items-center space-x-2 mb-4">
-              <PawPrintIcon className="h-8 w-8 text-amber-500" />
-              <span className="text-2xl font-bold">PawBook</span>
+              <ScissorsIcon className="h-8 w-8 text-amber-400" />
+              <span className="text-2xl font-bold text-white">{BRAND_NAME}</span>
             </div>
-            <p className="text-gray-400 text-sm">
-              Your pet's health, one click away. Professional veterinary care
-              scheduling made simple.
-            </p>
+            <p className="text-stone-500 text-sm">{BRAND_TAGLINE}</p>
           </div>
 
           <div>
-            <h3 className="font-semibold mb-4">For Pet Owners</h3>
-            <ul className="space-y-2 text-sm text-gray-400">
+            <h3 className="font-semibold text-white mb-4">For clients</h3>
+            <ul className="space-y-2 text-sm text-stone-500">
               <li>
-                <a href="#" className="hover:text-amber-500">
-                  Book Appointment
-                </a>
+                <Link to="/signup" className="hover:text-amber-400">
+                  Book appointment
+                </Link>
               </li>
               <li>
-                <a href="#" className="hover:text-amber-500">
+                <a href="/#services" className="hover:text-amber-400">
                   Services
                 </a>
               </li>
               <li>
-                <a href="#" className="hover:text-amber-500">
-                  How It Works
+                <a href="/#features" className="hover:text-amber-400">
+                  How it works
                 </a>
               </li>
             </ul>
           </div>
 
           <div>
-            <h3 className="font-semibold mb-4">For Clinics</h3>
-            <ul className="space-y-2 text-sm text-gray-400">
+            <h3 className="font-semibold text-white mb-4">For the shop</h3>
+            <ul className="space-y-2 text-sm text-stone-500">
               <li>
-                <a href="#" className="hover:text-amber-500">
+                <Link to="/signin" className="hover:text-amber-400">
+                  Staff sign in
+                </Link>
+              </li>
+              <li>
+                <a href="/#features" className="hover:text-amber-400">
                   Features
                 </a>
               </li>
-              <li>
-                <a href="#" className="hover:text-amber-500">
-                  Pricing
-                </a>
-              </li>
-              <li>
-                <a href="#" className="hover:text-amber-500">
-                  Get Started
-                </a>
-              </li>
             </ul>
           </div>
 
           <div>
-            <h3 className="font-semibold mb-4">Company</h3>
-            <ul className="space-y-2 text-sm text-gray-400">
-              <li>
-                <a href="#" className="hover:text-amber-500">
-                  About Us
-                </a>
-              </li>
-              <li>
-                <a href="#" className="hover:text-amber-500">
-                  Contact
-                </a>
-              </li>
-              <li>
-                <a href="#" className="hover:text-amber-500">
-                  Privacy Policy
-                </a>
-              </li>
+            <h3 className="font-semibold text-white mb-4">Hours</h3>
+            <ul className="space-y-2 text-sm text-stone-500">
+              <li>Mon – Sat: 9:00 AM – 5:00 PM</li>
+              <li>30-min appointment slots</li>
+              <li>Sunday: Closed</li>
             </ul>
           </div>
         </div>
 
-        <div className="border-t border-gray-800 mt-8 pt-8 text-center text-sm text-gray-400">
-          <p>&copy; 2026 PawBook. All rights reserved.</p>
+        <div className="border-t border-stone-800 mt-8 pt-8 text-center text-sm text-stone-600">
+          <p>&copy; {new Date().getFullYear()} {BRAND_NAME}. All rights reserved.</p>
         </div>
       </div>
-    </footer>);
-
+    </footer>
+  );
 }

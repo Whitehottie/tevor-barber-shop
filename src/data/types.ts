@@ -27,13 +27,19 @@ export interface Service {
   active: boolean;
 }
 
-export interface Veterinarian {
+import type { BarberAvailabilitySettings } from '../lib/bookingConstants';
+
+export interface Barber {
   id: string;
+  userId?: string | null;
   name: string;
   specialty: string;
+  availability: BarberAvailabilitySettings;
 }
 
 export type AppointmentStatus =
+  | 'pending'
+  | 'confirmed'
   | 'upcoming'
   | 'completed'
   | 'cancelled'
@@ -41,10 +47,10 @@ export type AppointmentStatus =
 
 export interface Appointment {
   id: string;
-  petId: string;
+  petId?: string | null;
   ownerId: string;
   serviceId: string;
-  veterinarianId: string;
+  barberId: string;
   date: string;
   time: string;
   status: AppointmentStatus;

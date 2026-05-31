@@ -36,26 +36,19 @@ const supabase = createClient(url, serviceRoleKey, {
 
 const DEMO_USERS = [
   {
-    email: 'admin@pawbook.com',
+    email: 'admin@tevors.com',
     password: 'admin123',
-    name: 'System Administrator',
-    phone: '555-0001',
-    role: 'admin'
-  },
-  {
-    email: 'clinic.manager@pawbook.com',
-    password: 'manager123',
-    name: 'Clinic Manager',
-    phone: '555-0002',
+    name: "Trevor's Shop Admin",
+    phone: '555-0100',
     role: 'admin'
   },
   {
     email: 'vet@pawbook.com',
     password: 'vet123',
-    name: 'Dr. Sarah Mitchell',
+    name: 'Demo Barber',
     phone: '555-0003',
     role: 'provider',
-    specialty: 'General Practice'
+    specialty: 'Classic Cuts'
   }
 ];
 
@@ -109,48 +102,47 @@ async function ensureUser({ email, password, name, phone, role }) {
   return user.id;
 }
 
-async function linkProviderVet(userId, name, specialty) {
+async function linkProviderBarber(userId, name, specialty) {
   const { data: existing } = await supabase
-    .from('veterinarians')
+    .from('barbers')
     .select('id')
     .eq('name', name)
     .maybeSingle();
 
   if (existing) {
     const { error } = await supabase
-      .from('veterinarians')
+      .from('barbers')
       .update({ user_id: userId, specialty })
       .eq('id', existing.id);
     if (error) throw error;
-    console.log(`  Linked veterinarian profile: ${name}`);
+    console.log(`  Linked barber profile: ${name}`);
     return;
   }
 
-  const { error } = await supabase.from('veterinarians').insert({
+  const { error } = await supabase.from('barbers').insert({
     user_id: userId,
     name,
     specialty
   });
   if (error) throw error;
-  console.log(`  Created veterinarian profile: ${name}`);
+  console.log(`  Created barber profile: ${name}`);
 }
 
 async function main() {
-  console.log('\nPawBook — seeding demo accounts\n');
+  console.log("\nTrevor's Barbershop — seeding demo accounts\n");
 
   for (const demo of DEMO_USERS) {
     console.log(`→ ${demo.email} (${demo.role})`);
     const userId = await ensureUser(demo);
     if (demo.role === 'provider' && demo.specialty) {
-      await linkProviderVet(userId, demo.name, demo.specialty);
+      await linkProviderBarber(userId, demo.name, demo.specialty);
     }
   }
 
   console.log(`
 Done! Demo logins:
 
-  Admin     admin@pawbook.com          / admin123
-  Admin     clinic.manager@pawbook.com / manager123
+  Admin     admin@tevors.com           / admin123
   Provider  vet@pawbook.com            / vet123
 
 Start the app: npm run dev

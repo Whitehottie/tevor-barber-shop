@@ -16,7 +16,7 @@ import type {
   SignUpInput,
   User,
   UserRole,
-  Veterinarian
+  Barber
 } from './types';
 
 export type {
@@ -24,7 +24,7 @@ export type {
   User,
   Pet,
   Service,
-  Veterinarian,
+  Barber,
   AppointmentStatus,
   Appointment,
   SignUpInput,
@@ -36,7 +36,7 @@ interface AppState {
   users: User[];
   pets: Pet[];
   services: Service[];
-  veterinarians: Veterinarian[];
+  barbers: Barber[];
   appointments: Appointment[];
   loading: boolean;
   authReady: boolean;
@@ -44,6 +44,7 @@ interface AppState {
   signIn: (email: string, password: string) => Promise<User | null>;
   signUp: (input: SignUpInput) => Promise<User>;
   signOut: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   createProvider: (input: CreateProviderInput) => Promise<User>;
   addPet: (pet: Omit<Pet, 'id'>) => Promise<Pet>;
   updatePet: (id: string, pet: Partial<Pet>) => Promise<void>;
@@ -54,15 +55,22 @@ interface AppState {
     appointment: Partial<Appointment>
   ) => Promise<void>;
   cancelAppointment: (id: string) => Promise<void>;
+  deleteAppointment: (id: string) => Promise<void>;
+  deleteAppointments: (ids: string[]) => Promise<void>;
   addUser: (input: SignUpInput) => Promise<User>;
   updateUser: (id: string, user: Partial<User>) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
   updateService: (id: string, service: Partial<Service>) => Promise<void>;
   addService: (service: Omit<Service, 'id'>) => Promise<Service>;
   deleteService: (id: string) => Promise<void>;
-  addVeterinarian: (vet: Omit<Veterinarian, 'id'>) => Promise<Veterinarian>;
-  deleteVeterinarian: (id: string) => Promise<void>;
+  addBarber: (vet: Omit<Barber, 'id'>) => Promise<Barber>;
+  updateBarber: (
+    id: string,
+    updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name'>>
+  ) => Promise<void>;
+  deleteBarber: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
+  ensureMyBarberProfile: () => Promise<void>;
 }
 
 const AppContext = createContext<AppState | undefined>(undefined);
@@ -72,7 +80,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<User[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [services, setServices] = useState<Service[]>([]);
-  const [veterinarians, setVeterinarians] = useState<Veterinarian[]>([]);
+  const [barbers, setBarbers] = useState<Barber[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(false);
   const [authReady, setAuthReady] = useState(false);
@@ -81,18 +89,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) return;
     setLoading(true);
     try {
-      const [profiles, petsData, servicesData, vetsData, appointmentsData] =
-        await Promise.all([
-          api.fetchAllProfiles(),
-          api.fetchPets(),
-          api.fetchServices(),
-          api.fetchVeterinarians(),
-          api.fetchAppointments()
-        ]);
+      const [profiles, petsData, rawServices, appointmentsData] = await Promise.all([
+        api.fetchAllProfiles(),
+        api.fetchPets(),
+        api.fetchServices(),
+        api.fetchAppointments()
+      ]);
+
+      let barbersData = await api.fetchBarbers();
+
+      const {
+        data: { session }
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        const me =
+          profiles.find((p) => p.id === session.user.id) ??
+          (await api.fetchProfile(session.user.id));
+        if (me) {
+          try {
+            await api.ensureProviderAccountReady(me);
+            barbersData = await api.fetchBarbers();
+          } catch (err) {
+            console.error('ensureProviderAccountReady:', err);
+          }
+        }
+      }
+
+      const servicesData = await api.ensureBarberDefaultServices(rawServices);
       setUsers(profiles);
       setPets(petsData);
       setServices(servicesData);
-      setVeterinarians(vetsData);
+      setBarbers(barbersData);
       setAppointments(appointmentsData);
     } catch (err) {
       console.error('Failed to load app data from Supabase:', err);
@@ -117,7 +144,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         if (session?.user && mounted) {
           try {
-            const profile = await api.fetchProfile(session.user.id);
+            let profile = await api.fetchProfile(session.user.id);
+            if (profile) {
+              try {
+                profile = await api.ensureProviderAccountReady(profile);
+              } catch (err) {
+                console.error('ensureProviderAccountReady on init:', err);
+              }
+            }
             setCurrentUser(profile);
             if (profile) void refreshData();
           } catch (err) {
@@ -147,8 +181,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (session?.user) {
           void (async () => {
             try {
-              const profile = await api.fetchProfile(session.user!.id);
+              let profile = await api.fetchProfile(session.user!.id);
               if (!mounted) return;
+              if (profile) {
+                try {
+                  profile = await api.ensureProviderAccountReady(profile);
+                } catch (err) {
+                  console.error('ensureProviderAccountReady on auth change:', err);
+                }
+              }
               setCurrentUser(profile);
               if (profile) void refreshData();
             } catch (err) {
@@ -160,7 +201,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setUsers([]);
           setPets([]);
           setServices([]);
-          setVeterinarians([]);
+          setBarbers([]);
           setAppointments([]);
         }
       }, 0);
@@ -173,7 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refreshData]);
 
   const signIn = async (email: string, password: string): Promise<User | null> => {
-    const user = await api.signInWithEmail(email, password);
+    const user = await api.signInWithEmail(email.trim().toLowerCase(), password);
     if (user) {
       setCurrentUser(user);
       void refreshData();
@@ -194,8 +235,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUsers([]);
     setPets([]);
     setServices([]);
-    setVeterinarians([]);
+    setBarbers([]);
     setAppointments([]);
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    if (!currentUser?.email) {
+      throw new Error('You must be signed in to change your password.');
+    }
+    await api.changePasswordForUser(
+      currentUser.email,
+      currentPassword,
+      newPassword
+    );
   };
 
   const createProvider = async (input: CreateProviderInput): Promise<User> => {
@@ -233,7 +285,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     appointmentData: Omit<Appointment, 'id'>
   ): Promise<Appointment> => {
     const newAppointment = await api.insertAppointment(appointmentData);
-    setAppointments((prev) => [...prev, newAppointment]);
+    await refreshData();
     return newAppointment;
   };
 
@@ -254,6 +306,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         a.id === id ? { ...a, status: 'cancelled' as const } : a
       )
     );
+  };
+
+  const deleteAppointment = async (id: string) => {
+    await api.deleteAppointmentFromDb(id);
+    setAppointments((prev) => prev.filter((a) => a.id !== id));
+  };
+
+  const deleteAppointments = async (ids: string[]) => {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return;
+    await api.deleteAppointmentsFromDb(unique);
+    const remove = new Set(unique);
+    setAppointments((prev) => prev.filter((a) => !remove.has(a.id)));
   };
 
   const addUser = async (input: SignUpInput): Promise<User> => {
@@ -295,17 +360,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setServices((prev) => prev.filter((s) => s.id !== id));
   };
 
-  const addVeterinarian = async (
-    vetData: Omit<Veterinarian, 'id'>
-  ): Promise<Veterinarian> => {
-    const newVet = await api.insertVeterinarian(vetData);
-    setVeterinarians((prev) => [...prev, newVet]);
-    return newVet;
+  const addBarber = async (
+    vetData: Omit<Barber, 'id'>
+  ): Promise<Barber> => {
+    const newBarber = await api.insertBarber(vetData);
+    setBarbers((prev) => [...prev, newBarber]);
+    return newBarber;
   };
 
-  const deleteVeterinarian = async (id: string) => {
-    await api.deleteVeterinarianFromDb(id);
-    setVeterinarians((prev) => prev.filter((v) => v.id !== id));
+  const updateBarber = async (
+    id: string,
+    updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name'>>
+  ) => {
+    const updated = await api.updateBarberInDb(id, updates);
+    setBarbers((prev) =>
+      prev.map((v) => (v.id === id ? updated : v))
+    );
+  };
+
+  const deleteBarber = async (id: string) => {
+    await api.deleteBarberFromDb(id);
+    setBarbers((prev) => prev.filter((v) => v.id !== id));
+  };
+
+  const ensureMyBarberProfile = async () => {
+    if (!currentUser) return;
+    try {
+      const profile = await api.ensureProviderAccountReady(currentUser);
+      if (profile.role !== currentUser.role) {
+        setCurrentUser(profile);
+      }
+      const barbers = await api.fetchBarbers();
+      setBarbers(barbers);
+    } catch (err) {
+      console.error('ensureMyBarberProfile:', err);
+    }
   };
 
   const contextValue: AppState = {
@@ -313,7 +402,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     users,
     pets,
     services,
-    veterinarians,
+    barbers,
     appointments,
     loading,
     authReady,
@@ -321,6 +410,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signIn,
     signUp,
     signOut,
+    changePassword,
     createProvider,
     addPet,
     updatePet,
@@ -328,15 +418,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addAppointment,
     updateAppointment,
     cancelAppointment,
+    deleteAppointment,
+    deleteAppointments,
     addUser,
     updateUser,
     deleteUser,
     updateService,
     addService,
     deleteService,
-    addVeterinarian,
-    deleteVeterinarian,
-    refreshData
+    addBarber,
+    updateBarber,
+    deleteBarber,
+    refreshData,
+    ensureMyBarberProfile
   };
 
   return (
