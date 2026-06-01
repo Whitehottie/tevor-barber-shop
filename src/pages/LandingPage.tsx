@@ -25,6 +25,14 @@ export function LandingPage() {
         <div className="absolute top-20 right-10 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 md:py-32">
           <div className="max-w-3xl">
+            <img
+              src="/tevor-logo.png"
+              alt="Tevor's BarberShop"
+              className="h-28 w-28 sm:h-32 sm:w-32 rounded-full object-cover border-2 border-amber-500/40 shadow-lg shadow-amber-900/30 mb-8"
+            />
+            <p className="text-amber-400/90 text-sm font-semibold tracking-wide mb-2">
+              Tevor&apos;s BarberShop
+            </p>
             <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-full px-4 py-1.5 text-amber-400 text-sm font-medium mb-8">
               <ScissorsIcon className="h-4 w-4" />
               Online booking · 30-minute slots
@@ -116,11 +124,8 @@ export function LandingPage() {
               <h3 className="text-2xl font-bold text-white mb-2 capitalize">
                 {mainService.name}
               </h3>
-              <p className="text-stone-400 text-sm mb-4">
+              <p className="text-stone-400 text-sm mb-6">
                 {mainService.duration} minutes · professional cut &amp; style
-              </p>
-              <p className="text-3xl font-bold text-amber-400 mb-6">
-                ₱{mainService.price}
               </p>
               <Link
                 to="/signup"

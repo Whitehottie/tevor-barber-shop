@@ -1,5 +1,5 @@
 /** Barber shop branding and booking slot configuration */
-export const BRAND_NAME = "Trevor's Barbershop";
+export const BRAND_NAME = "Tevor's BarberShop";
 export const BRAND_TAGLINE = 'Sharp cuts. Easy booking.';
 
 /** Default session when barber has not customized */
