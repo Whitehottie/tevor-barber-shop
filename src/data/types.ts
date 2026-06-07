@@ -69,3 +69,20 @@ export interface SignUpInput {
 export interface CreateProviderInput extends SignUpInput {
   specialty: string;
 }
+
+export interface BarberRecordProfile {
+  id: string;
+  name: string;
+  recordStartDate: string;
+  createdAt: string;
+}
+
+export interface BarberRecordEntry {
+  id: string;
+  profileId: string;
+  entryDate: string;
+  walkInClients: number;
+  onlineClients: number;
+  notes?: string;
+  createdAt: string;
+}

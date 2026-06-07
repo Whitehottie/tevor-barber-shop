@@ -10,6 +10,8 @@ import {
 import type {
   Appointment,
   Barber,
+  BarberRecordEntry,
+  BarberRecordProfile,
   Pet,
   Service,
   User
@@ -163,5 +165,43 @@ export function mapAppointment(row: AppointmentRow): Appointment {
     status: row.status,
     notes: row.notes ?? undefined,
     visitNotes: row.visit_notes ?? undefined
+  };
+}
+
+type BarberRecordProfileRow = {
+  id: string;
+  name: string;
+  record_start_date: string;
+  created_at: string;
+};
+
+type BarberRecordEntryRow = {
+  id: string;
+  profile_id: string;
+  entry_date: string;
+  walk_in_clients: number;
+  online_clients: number;
+  notes: string | null;
+  created_at: string;
+};
+
+export function mapBarberRecordProfile(row: BarberRecordProfileRow): BarberRecordProfile {
+  return {
+    id: row.id,
+    name: row.name,
+    recordStartDate: row.record_start_date,
+    createdAt: row.created_at
+  };
+}
+
+export function mapBarberRecordEntry(row: BarberRecordEntryRow): BarberRecordEntry {
+  return {
+    id: row.id,
+    profileId: row.profile_id,
+    entryDate: row.entry_date,
+    walkInClients: row.walk_in_clients,
+    onlineClients: row.online_clients,
+    notes: row.notes ?? undefined,
+    createdAt: row.created_at
   };
 }

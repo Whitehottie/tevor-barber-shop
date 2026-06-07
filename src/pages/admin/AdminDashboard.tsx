@@ -7,9 +7,9 @@ import {
   UsersIcon,
   ScissorsIcon,
   SettingsIcon,
-  TrendingUpIcon,
-  ActivityIcon } from
-'lucide-react';
+  ActivityIcon,
+  ClipboardListIcon
+} from 'lucide-react';
 import { isLegacyVetService } from '../../lib/bookingConstants';
 
 export function AdminDashboard() {
@@ -213,8 +213,8 @@ export function AdminDashboard() {
         <div className="space-y-6">
           <div className="bg-gradient-to-br from-amber-500 to-orange-500 rounded-xl shadow-sm p-6 text-white">
             <h2 className="text-lg font-semibold mb-4 flex items-center">
-              <TrendingUpIcon className="h-5 w-5 mr-2" />
-              Quick Stats
+              <ClipboardListIcon className="h-5 w-5 mr-2" />
+              Quick links
             </h2>
             <div className="space-y-4">
               <div>
@@ -233,12 +233,11 @@ export function AdminDashboard() {
                   %
                 </p>
               </div>
-              <Link
-                to="/admin/reports"
-                className="inline-block mt-2 text-sm font-medium bg-white text-amber-600 px-4 py-2 rounded-lg hover:bg-amber-50 transition">
-                
-                View Full Reports
-              </Link>
+            <Link
+              to="/admin/barber-records"
+              className="inline-block mt-2 text-sm font-medium bg-white text-amber-600 px-4 py-2 rounded-lg hover:bg-amber-50 transition">
+              Barber client records
+            </Link>
             </div>
           </div>
         </div>

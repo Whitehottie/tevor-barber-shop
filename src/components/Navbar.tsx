@@ -7,7 +7,9 @@ import {
   HomeIcon,
   CalendarIcon,
   UsersIcon,
-  SettingsIcon
+  SettingsIcon,
+  ActivityIcon,
+  ClipboardListIcon
 } from 'lucide-react';
 import { settingsPathForRole } from '../lib/routing';
 
@@ -79,7 +81,7 @@ export function Navbar() {
           { to: '/admin/appointments', label: 'Appointments', icon: CalendarIcon },
           { to: '/admin/clients', label: 'Clients', icon: UsersIcon },
           { to: '/admin/services', label: 'Services', icon: SettingsIcon },
-          { to: '/admin/reports', label: 'Reports', icon: SettingsIcon },
+          { to: '/admin/barber-records', label: 'Barber Records', icon: ClipboardListIcon },
           { to: '/admin/settings', label: 'Settings', icon: SettingsIcon }
         ];
       default:

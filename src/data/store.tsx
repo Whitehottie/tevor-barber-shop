@@ -16,7 +16,9 @@ import type {
   SignUpInput,
   User,
   UserRole,
-  Barber
+  Barber,
+  BarberRecordEntry,
+  BarberRecordProfile
 } from './types';
 
 export type {
@@ -38,6 +40,8 @@ interface AppState {
   services: Service[];
   barbers: Barber[];
   appointments: Appointment[];
+  barberRecordProfiles: BarberRecordProfile[];
+  barberRecordEntries: BarberRecordEntry[];
   loading: boolean;
   authReady: boolean;
   isConfigured: boolean;
@@ -69,6 +73,13 @@ interface AppState {
     updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name'>>
   ) => Promise<void>;
   deleteBarber: (id: string) => Promise<void>;
+  refreshBarberRecords: () => Promise<void>;
+  addBarberRecordProfile: (name: string, recordStartDate: string) => Promise<BarberRecordProfile>;
+  deleteBarberRecordProfile: (id: string) => Promise<void>;
+  addBarberRecordEntry: (
+    entry: Omit<BarberRecordEntry, 'id' | 'createdAt'>
+  ) => Promise<BarberRecordEntry>;
+  deleteBarberRecordEntry: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
   ensureMyBarberProfile: () => Promise<void>;
 }
@@ -82,6 +93,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [services, setServices] = useState<Service[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [barberRecordProfiles, setBarberRecordProfiles] = useState<BarberRecordProfile[]>([]);
+  const [barberRecordEntries, setBarberRecordEntries] = useState<BarberRecordEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
@@ -397,6 +410,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const refreshBarberRecords = async () => {
+    const [profiles, entries] = await Promise.all([
+      api.fetchBarberRecordProfiles(),
+      api.fetchBarberRecordEntries()
+    ]);
+    setBarberRecordProfiles(profiles);
+    setBarberRecordEntries(entries);
+  };
+
+  const addBarberRecordProfile = async (name: string, recordStartDate: string) => {
+    const profile = await api.insertBarberRecordProfile(name, recordStartDate);
+    setBarberRecordProfiles((prev) =>
+      [...prev, profile].sort((a, b) => a.name.localeCompare(b.name))
+    );
+    return profile;
+  };
+
+  const deleteBarberRecordProfile = async (id: string) => {
+    await api.deleteBarberRecordProfileFromDb(id);
+    setBarberRecordProfiles((prev) => prev.filter((p) => p.id !== id));
+    setBarberRecordEntries((prev) => prev.filter((e) => e.profileId !== id));
+  };
+
+  const addBarberRecordEntry = async (
+    entry: Omit<BarberRecordEntry, 'id' | 'createdAt'>
+  ) => {
+    const saved = await api.insertBarberRecordEntry(entry);
+    setBarberRecordEntries((prev) => [saved, ...prev]);
+    return saved;
+  };
+
+  const deleteBarberRecordEntry = async (id: string) => {
+    await api.deleteBarberRecordEntryFromDb(id);
+    setBarberRecordEntries((prev) => prev.filter((e) => e.id !== id));
+  };
+
   const contextValue: AppState = {
     currentUser,
     users,
@@ -404,6 +453,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     services,
     barbers,
     appointments,
+    barberRecordProfiles,
+    barberRecordEntries,
     loading,
     authReady,
     isConfigured: isSupabaseConfigured,
@@ -429,6 +480,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addBarber,
     updateBarber,
     deleteBarber,
+    refreshBarberRecords,
+    addBarberRecordProfile,
+    deleteBarberRecordProfile,
+    addBarberRecordEntry,
+    deleteBarberRecordEntry,
     refreshData,
     ensureMyBarberProfile
   };
@@ -442,11 +498,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
 }
 
 function SupabaseConfigBanner() {
+  const isProd =
+    typeof window !== 'undefined' &&
+    !window.location.hostname.includes('localhost') &&
+    !window.location.hostname.includes('127.0.0.1');
+
   return (
     <div className="bg-amber-100 border-b border-amber-300 px-4 py-3 text-center text-sm text-amber-900">
-      Supabase is not configured. Copy <code className="font-mono">.env.example</code> to{' '}
-      <code className="font-mono">.env</code> and add your project URL and anon key, then run{' '}
-      <code className="font-mono">supabase/schema.sql</code> in the Supabase SQL Editor.
+      {isProd ? (
+        <>
+          Supabase is not configured on <strong>Vercel</strong>. Open your project →{' '}
+          <strong>Settings → Environment Variables</strong>, add{' '}
+          <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
+          <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> (from Supabase →
+          Settings → API), then <strong>Deployments → Redeploy</strong>.
+        </>
+      ) : (
+        <>
+          Supabase is not configured locally. Copy{' '}
+          <code className="font-mono">.env.example</code> to{' '}
+          <code className="font-mono">.env</code>, add your project URL and anon key,
+          then restart with <code className="font-mono">npm run dev</code>.
+        </>
+      )}
     </div>
   );
 }

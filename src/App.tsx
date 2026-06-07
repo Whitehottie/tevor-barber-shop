@@ -18,7 +18,7 @@ import { ManageAppointments } from './pages/admin/ManageAppointments';
 import { ManageClients } from './pages/admin/ManageClients';
 import { ManageStaff } from './pages/admin/ManageStaff';
 import { ManageServices } from './pages/admin/ManageServices';
-import { Reports } from './pages/admin/Reports';
+import { ManageBarberRecords } from './pages/admin/ManageBarberRecords';
 import { Settings } from './pages/Settings';
 export function App() {
   return (
@@ -150,10 +150,10 @@ export function App() {
               } />
             
             <Route
-              path="/admin/reports"
+              path="/admin/barber-records"
               element={
               <ProtectedRoute allowedRoles={['admin']}>
-                  <Reports />
+                  <ManageBarberRecords />
                 </ProtectedRoute>
               } />
 

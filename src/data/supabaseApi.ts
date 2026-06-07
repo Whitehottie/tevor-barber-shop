@@ -13,18 +13,21 @@ import {
   mapPet,
   mapProfile,
   mapService,
-  mapBarber
+  mapBarber,
+  mapBarberRecordProfile,
+  mapBarberRecordEntry
 } from '../lib/mappers';
 import type {
   Appointment,
   AppointmentStatus,
   Barber,
+  BarberRecordEntry,
+  BarberRecordProfile,
   CreateProviderInput,
   Pet,
   Service,
   SignUpInput,
-  User,
-  Barber
+  User
 } from './types';
 
 export async function fetchProfile(userId: string): Promise<User | null> {
@@ -839,4 +842,74 @@ export async function ensureBarberProfileForProvider(user: User): Promise<Barber
       ? insertError.message
       : 'Could not link barber profile. Ask admin to match your name to your barber listing, or run supabase/migrations/barber_system_fixes.sql in Supabase.'
   );
+}
+
+export async function fetchBarberRecordProfiles(): Promise<BarberRecordProfile[]> {
+  const { data, error } = await supabase
+    .from('barber_record_profiles')
+    .select('*')
+    .order('name');
+  if (error) {
+    throw new Error(
+      error.message ??
+        'Could not load barber records. Run supabase/migrations/add_barber_client_records.sql in Supabase.'
+    );
+  }
+  return (data ?? []).map(mapBarberRecordProfile);
+}
+
+export async function fetchBarberRecordEntries(): Promise<BarberRecordEntry[]> {
+  const { data, error } = await supabase
+    .from('barber_record_entries')
+    .select('*')
+    .order('entry_date', { ascending: false });
+  if (error) throw new Error(error.message ?? 'Could not load record entries.');
+  return (data ?? []).map(mapBarberRecordEntry);
+}
+
+export async function insertBarberRecordProfile(
+  name: string,
+  recordStartDate: string
+): Promise<BarberRecordProfile> {
+  const { data, error } = await supabase
+    .from('barber_record_profiles')
+    .insert({ name: name.trim(), record_start_date: recordStartDate })
+    .select()
+    .single();
+  if (error || !data) throw new Error(error?.message ?? 'Could not create barber record.');
+  return mapBarberRecordProfile(data);
+}
+
+export async function deleteBarberRecordProfileFromDb(id: string): Promise<void> {
+  const { error } = await supabase.from('barber_record_profiles').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function insertBarberRecordEntry(
+  entry: Omit<BarberRecordEntry, 'id' | 'createdAt'>
+): Promise<BarberRecordEntry> {
+  const { data, error } = await supabase
+    .from('barber_record_entries')
+    .insert({
+      profile_id: entry.profileId,
+      entry_date: entry.entryDate,
+      walk_in_clients: entry.walkInClients,
+      online_clients: entry.onlineClients,
+      notes: entry.notes ?? null
+    })
+    .select()
+    .single();
+  if (error || !data) {
+    const msg = error?.message ?? 'Could not save daily record.';
+    if (msg.includes('unique') || msg.includes('duplicate')) {
+      throw new Error('A record for that date already exists. Delete it first or pick another date.');
+    }
+    throw new Error(msg);
+  }
+  return mapBarberRecordEntry(data);
+}
+
+export async function deleteBarberRecordEntryFromDb(id: string): Promise<void> {
+  const { error } = await supabase.from('barber_record_entries').delete().eq('id', id);
+  if (error) throw error;
 }
