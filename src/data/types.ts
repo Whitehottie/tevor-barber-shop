@@ -86,3 +86,15 @@ export interface BarberRecordEntry {
   notes?: string;
   createdAt: string;
 }
+
+export interface AppointmentFeedback {
+  id: string;
+  appointmentId?: string | null;
+  ownerId?: string | null;
+  clientName: string;
+  barberId?: string | null;
+  barberName?: string | null;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+}

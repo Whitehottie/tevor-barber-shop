@@ -9,7 +9,8 @@ import {
   UsersIcon,
   SettingsIcon,
   ActivityIcon,
-  ClipboardListIcon
+  ClipboardListIcon,
+  MessageSquareIcon
 } from 'lucide-react';
 import { settingsPathForRole } from '../lib/routing';
 
@@ -82,6 +83,7 @@ export function Navbar() {
           { to: '/admin/clients', label: 'Clients', icon: UsersIcon },
           { to: '/admin/services', label: 'Services', icon: SettingsIcon },
           { to: '/admin/barber-records', label: 'Barber Records', icon: ClipboardListIcon },
+          { to: '/admin/feedback', label: 'Feedback', icon: MessageSquareIcon },
           { to: '/admin/settings', label: 'Settings', icon: SettingsIcon }
         ];
       default:

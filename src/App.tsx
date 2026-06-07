@@ -19,6 +19,7 @@ import { ManageClients } from './pages/admin/ManageClients';
 import { ManageStaff } from './pages/admin/ManageStaff';
 import { ManageServices } from './pages/admin/ManageServices';
 import { ManageBarberRecords } from './pages/admin/ManageBarberRecords';
+import { ManageFeedback } from './pages/admin/ManageFeedback';
 import { Settings } from './pages/Settings';
 export function App() {
   return (
@@ -154,6 +155,14 @@ export function App() {
               element={
               <ProtectedRoute allowedRoles={['admin']}>
                   <ManageBarberRecords />
+                </ProtectedRoute>
+              } />
+
+            <Route
+              path="/admin/feedback"
+              element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                  <ManageFeedback />
                 </ProtectedRoute>
               } />
 

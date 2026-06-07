@@ -12,6 +12,7 @@ import type {
   Barber,
   BarberRecordEntry,
   BarberRecordProfile,
+  AppointmentFeedback,
   Pet,
   Service,
   User
@@ -202,6 +203,32 @@ export function mapBarberRecordEntry(row: BarberRecordEntryRow): BarberRecordEnt
     walkInClients: row.walk_in_clients,
     onlineClients: row.online_clients,
     notes: row.notes ?? undefined,
+    createdAt: row.created_at
+  };
+}
+
+type AppointmentFeedbackRow = {
+  id: string;
+  appointment_id: string | null;
+  owner_id: string | null;
+  client_name: string;
+  barber_id: string | null;
+  barber_name: string | null;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+};
+
+export function mapAppointmentFeedback(row: AppointmentFeedbackRow): AppointmentFeedback {
+  return {
+    id: row.id,
+    appointmentId: row.appointment_id,
+    ownerId: row.owner_id,
+    clientName: row.client_name,
+    barberId: row.barber_id,
+    barberName: row.barber_name,
+    rating: row.rating,
+    comment: row.comment ?? undefined,
     createdAt: row.created_at
   };
 }

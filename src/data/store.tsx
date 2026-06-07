@@ -18,7 +18,8 @@ import type {
   UserRole,
   Barber,
   BarberRecordEntry,
-  BarberRecordProfile
+  BarberRecordProfile,
+  AppointmentFeedback
 } from './types';
 
 export type {
@@ -42,6 +43,7 @@ interface AppState {
   appointments: Appointment[];
   barberRecordProfiles: BarberRecordProfile[];
   barberRecordEntries: BarberRecordEntry[];
+  appointmentFeedback: AppointmentFeedback[];
   loading: boolean;
   authReady: boolean;
   isConfigured: boolean;
@@ -80,6 +82,16 @@ interface AppState {
     entry: Omit<BarberRecordEntry, 'id' | 'createdAt'>
   ) => Promise<BarberRecordEntry>;
   deleteBarberRecordEntry: (id: string) => Promise<void>;
+  refreshAppointmentFeedback: () => Promise<void>;
+  submitClientFeedback: (
+    appointmentId: string,
+    rating: number,
+    comment: string
+  ) => Promise<AppointmentFeedback>;
+  addAppointmentFeedback: (
+    feedback: Omit<AppointmentFeedback, 'id' | 'createdAt'>
+  ) => Promise<AppointmentFeedback>;
+  deleteAppointmentFeedback: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
   ensureMyBarberProfile: () => Promise<void>;
 }
@@ -95,6 +107,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [barberRecordProfiles, setBarberRecordProfiles] = useState<BarberRecordProfile[]>([]);
   const [barberRecordEntries, setBarberRecordEntries] = useState<BarberRecordEntry[]>([]);
+  const [appointmentFeedback, setAppointmentFeedback] = useState<AppointmentFeedback[]>([]);
   const [loading, setLoading] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
@@ -446,6 +459,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBarberRecordEntries((prev) => prev.filter((e) => e.id !== id));
   };
 
+  const refreshAppointmentFeedback = async () => {
+    const data = await api.fetchAppointmentFeedback();
+    setAppointmentFeedback(data);
+  };
+
+  const submitClientFeedback = async (
+    appointmentId: string,
+    rating: number,
+    comment: string
+  ) => {
+    if (!currentUser) throw new Error('You must be signed in to leave feedback.');
+    const appointment = appointments.find((a) => a.id === appointmentId);
+    if (!appointment) throw new Error('Appointment not found.');
+    if (appointment.status !== 'completed') {
+      throw new Error('You can only rate completed appointments.');
+    }
+    const barber = barbers.find((b) => b.id === appointment.barberId);
+    const saved = await api.insertAppointmentFeedback({
+      appointmentId,
+      ownerId: currentUser.id,
+      clientName: currentUser.name,
+      barberId: appointment.barberId,
+      barberName: barber?.name ?? null,
+      rating,
+      comment: comment.trim() || undefined
+    });
+    setAppointmentFeedback((prev) => [saved, ...prev]);
+    return saved;
+  };
+
+  const addAppointmentFeedback = async (
+    feedback: Omit<AppointmentFeedback, 'id' | 'createdAt'>
+  ) => {
+    const saved = await api.insertAppointmentFeedback(feedback);
+    setAppointmentFeedback((prev) => [saved, ...prev]);
+    return saved;
+  };
+
+  const deleteAppointmentFeedback = async (id: string) => {
+    await api.deleteAppointmentFeedbackFromDb(id);
+    setAppointmentFeedback((prev) => prev.filter((f) => f.id !== id));
+  };
+
   const contextValue: AppState = {
     currentUser,
     users,
@@ -455,6 +511,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     appointments,
     barberRecordProfiles,
     barberRecordEntries,
+    appointmentFeedback,
     loading,
     authReady,
     isConfigured: isSupabaseConfigured,
@@ -485,6 +542,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     deleteBarberRecordProfile,
     addBarberRecordEntry,
     deleteBarberRecordEntry,
+    refreshAppointmentFeedback,
+    submitClientFeedback,
+    addAppointmentFeedback,
+    deleteAppointmentFeedback,
     refreshData,
     ensureMyBarberProfile
   };

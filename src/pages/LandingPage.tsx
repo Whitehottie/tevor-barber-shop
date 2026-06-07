@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { BRAND_NAME, DEFAULT_LANDING_SERVICE } from '../lib/bookingConstants';
+import { StarRating } from '../components/StarRating';
+import { computeFeedbackStats } from '../lib/feedback';
+import * as api from '../data/supabaseApi';
+import type { AppointmentFeedback } from '../data/types';
 import {
   ScissorsIcon,
   CalendarIcon,
@@ -17,6 +21,14 @@ import {
 
 export function LandingPage() {
   const mainService = DEFAULT_LANDING_SERVICE;
+  const [feedbacks, setFeedbacks] = useState<AppointmentFeedback[]>([]);
+
+  useEffect(() => {
+    void api.fetchAppointmentFeedback().then(setFeedbacks).catch(() => setFeedbacks([]));
+  }, []);
+
+  const stats = useMemo(() => computeFeedbackStats(feedbacks), [feedbacks]);
+  const featured = feedbacks.filter((f) => f.comment).slice(0, 3);
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100">
@@ -201,15 +213,45 @@ export function LandingPage() {
 
       <section className="py-12 border-y border-stone-800 bg-stone-900/30">
         <div className="max-w-3xl mx-auto px-4 text-center">
-          <div className="flex justify-center gap-1 mb-4">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <StarIcon key={i} className="h-5 w-5 text-amber-400 fill-amber-400" />
-            ))}
-          </div>
-          <p className="text-lg text-stone-300 italic">
-            &ldquo;Booked my {mainService.name} online in under a minute. Walked in right on time.&rdquo;
-          </p>
-          <p className="text-stone-500 text-sm mt-3">— Regular client</p>
+          {stats.totalRatings > 0 ? (
+            <>
+              <p className="text-amber-400 text-sm font-semibold uppercase tracking-wider mb-2">
+                Rated by {stats.totalRatings} client{stats.totalRatings === 1 ? '' : 's'}
+              </p>
+              <p className="text-4xl font-bold text-white mb-2">
+                {stats.averageRating.toFixed(1)}
+              </p>
+              <div className="flex justify-center mb-4">
+                <StarRating value={stats.averageRating} size="lg" />
+              </div>
+              {featured[0]?.comment ? (
+                <>
+                  <p className="text-lg text-stone-300 italic">
+                    &ldquo;{featured[0].comment}&rdquo;
+                  </p>
+                  <p className="text-stone-500 text-sm mt-3">
+                    — {featured[0].clientName}
+                    {featured[0].barberName ? ` · ${featured[0].barberName}` : ''}
+                  </p>
+                </>
+              ) : (
+                <p className="text-stone-400 text-sm">
+                  Thank you to everyone who rated their visit.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="flex justify-center gap-1 mb-4">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <StarIcon key={i} className="h-5 w-5 text-stone-600" />
+                ))}
+              </div>
+              <p className="text-lg text-stone-400">
+                Be the first to rate your visit after a completed appointment.
+              </p>
+            </>
+          )}
         </div>
       </section>
 

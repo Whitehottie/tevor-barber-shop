@@ -15,11 +15,13 @@ import {
   mapService,
   mapBarber,
   mapBarberRecordProfile,
-  mapBarberRecordEntry
+  mapBarberRecordEntry,
+  mapAppointmentFeedback
 } from '../lib/mappers';
 import type {
   Appointment,
   AppointmentStatus,
+  AppointmentFeedback,
   Barber,
   BarberRecordEntry,
   BarberRecordProfile,
@@ -911,5 +913,50 @@ export async function insertBarberRecordEntry(
 
 export async function deleteBarberRecordEntryFromDb(id: string): Promise<void> {
   const { error } = await supabase.from('barber_record_entries').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function fetchAppointmentFeedback(): Promise<AppointmentFeedback[]> {
+  const { data, error } = await supabase
+    .from('appointment_feedback')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) {
+    throw new Error(
+      error.message ??
+        'Could not load feedback. Run supabase/migrations/add_appointment_feedback.sql in Supabase.'
+    );
+  }
+  return (data ?? []).map(mapAppointmentFeedback);
+}
+
+export async function insertAppointmentFeedback(
+  feedback: Omit<AppointmentFeedback, 'id' | 'createdAt'>
+): Promise<AppointmentFeedback> {
+  const { data, error } = await supabase
+    .from('appointment_feedback')
+    .insert({
+      appointment_id: feedback.appointmentId ?? null,
+      owner_id: feedback.ownerId ?? null,
+      client_name: feedback.clientName,
+      barber_id: feedback.barberId ?? null,
+      barber_name: feedback.barberName ?? null,
+      rating: feedback.rating,
+      comment: feedback.comment ?? null
+    })
+    .select()
+    .single();
+  if (error || !data) {
+    const msg = error?.message ?? 'Could not save feedback.';
+    if (msg.includes('unique') || msg.includes('duplicate')) {
+      throw new Error('Feedback was already submitted for this appointment.');
+    }
+    throw new Error(msg);
+  }
+  return mapAppointmentFeedback(data);
+}
+
+export async function deleteAppointmentFeedbackFromDb(id: string): Promise<void> {
+  const { error } = await supabase.from('appointment_feedback').delete().eq('id', id);
   if (error) throw error;
 }
