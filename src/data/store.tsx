@@ -72,8 +72,10 @@ interface AppState {
   addBarber: (vet: Omit<Barber, 'id'>) => Promise<Barber>;
   updateBarber: (
     id: string,
-    updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name'>>
+    updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name' | 'avatarUrl'>>
   ) => Promise<void>;
+  uploadBarberAvatar: (barberId: string, file: File) => Promise<void>;
+  removeBarberAvatar: (barberId: string) => Promise<void>;
   deleteBarber: (id: string) => Promise<void>;
   refreshBarberRecords: () => Promise<void>;
   addBarberRecordProfile: (name: string, recordStartDate: string) => Promise<BarberRecordProfile>;
@@ -396,11 +398,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const updateBarber = async (
     id: string,
-    updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name'>>
+    updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name' | 'avatarUrl'>>
   ) => {
     const updated = await api.updateBarberInDb(id, updates);
     setBarbers((prev) =>
       prev.map((v) => (v.id === id ? updated : v))
+    );
+  };
+
+  const uploadBarberAvatar = async (barberId: string, file: File) => {
+    const updated = await api.uploadBarberAvatar(barberId, file);
+    setBarbers((prev) =>
+      prev.map((v) => (v.id === barberId ? updated : v))
+    );
+  };
+
+  const removeBarberAvatar = async (barberId: string) => {
+    const updated = await api.removeBarberAvatar(barberId);
+    setBarbers((prev) =>
+      prev.map((v) => (v.id === barberId ? updated : v))
     );
   };
 
@@ -536,6 +552,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     deleteService,
     addBarber,
     updateBarber,
+    uploadBarberAvatar,
+    removeBarberAvatar,
     deleteBarber,
     refreshBarberRecords,
     addBarberRecordProfile,

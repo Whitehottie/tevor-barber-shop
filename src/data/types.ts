@@ -34,6 +34,7 @@ export interface Barber {
   userId?: string | null;
   name: string;
   specialty: string;
+  avatarUrl?: string | null;
   availability: BarberAvailabilitySettings;
 }
 

@@ -30,6 +30,7 @@ Only needed if Step 1 ran on an **older** copy of schema, or you want service cl
 | 7 | `migrations/add_appointment_delete_policies.sql` | Clients & barbers can delete own appointment history |
 | 8 | `migrations/add_barber_client_records.sql` | Admin barber walk-in / online daily records |
 | 9 | `migrations/add_appointment_feedback.sql` | Client ratings & feedback for landing page |
+| 10 | `migrations/add_barber_avatar.sql` | Barber profile pictures (storage + avatar_url) |
 
 **Fresh project after current `schema.sql`:** Step 1 alone is usually enough. Run Step 2 files only if something still fails in the app.
 

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { useApp } from '../../data/store';
 import { resolveProviderBarber } from '../../data/supabaseApi';
 import { BarberAvailabilityControls } from '../../components/BarberAvailabilityControls';
+import { BarberProfilePictureUpload } from '../../components/BarberProfilePictureUpload';
 import { ArrowLeftIcon, ScissorsIcon } from 'lucide-react';
 import {
   BOOKING_TIME_SLOTS,
@@ -12,8 +13,14 @@ import {
 } from '../../lib/bookingConstants';
 
 export function ManageSchedule() {
-  const { currentUser, barbers, updateBarber, ensureMyBarberProfile } =
-    useApp();
+  const {
+    currentUser,
+    barbers,
+    updateBarber,
+    uploadBarberAvatar,
+    removeBarberAvatar,
+    ensureMyBarberProfile
+  } = useApp();
   const [linkingProfile, setLinkingProfile] = useState(false);
 
   const myBarber = useMemo(
@@ -65,6 +72,14 @@ export function ManageSchedule() {
           Go <strong>Online</strong> to accept bookings from today through 60 days ahead.
           Add <strong>off-duty dates</strong> for days you are not available.
         </p>
+      </div>
+
+      <div className="mb-6">
+        <BarberProfilePictureUpload
+          barber={myBarber}
+          onUpload={(file) => uploadBarberAvatar(myBarber.id, file)}
+          onRemove={() => removeBarberAvatar(myBarber.id)}
+        />
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm mb-6">

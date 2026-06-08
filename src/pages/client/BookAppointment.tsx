@@ -13,10 +13,10 @@ import {
   getSessionScheduleLabel,
   MAX_BOOKING_DAYS_AHEAD
 } from '../../lib/bookingConstants';
+import { BarberAvatar } from '../../components/BarberAvatar';
 import {
   CalendarIcon,
   ScissorsIcon,
-  UserIcon,
   CheckCircleIcon
 } from 'lucide-react';
 
@@ -240,12 +240,11 @@ export function BookAppointment() {
                     }`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-3">
-                        <UserIcon
-                          className={`h-6 w-6 ${
-                            selectedBarber === barber.id
-                              ? 'text-amber-500'
-                              : 'text-gray-400'
-                          }`}
+                        <BarberAvatar
+                          name={barber.name}
+                          avatarUrl={barber.avatarUrl}
+                          size="md"
+                          selected={selectedBarber === barber.id}
                         />
                         <div>
                           <p className="font-semibold text-gray-900">{barber.name}</p>
@@ -310,10 +309,23 @@ export function BookAppointment() {
                 <strong>Service:</strong>{' '}
                 {services.find((s) => s.id === selectedService)?.name}
               </p>
-              <p>
-                <strong>Barber:</strong>{' '}
-                {barbers.find((v) => v.id === selectedBarber)?.name}
-              </p>
+              <div className="flex items-center gap-3">
+                <strong className="shrink-0">Barber:</strong>
+                {(() => {
+                  const barber = barbers.find((v) => v.id === selectedBarber);
+                  if (!barber) return null;
+                  return (
+                    <div className="flex items-center gap-2">
+                      <BarberAvatar
+                        name={barber.name}
+                        avatarUrl={barber.avatarUrl}
+                        size="sm"
+                      />
+                      <span>{barber.name}</span>
+                    </div>
+                  );
+                })()}
+              </div>
               <p>
                 <strong>When:</strong>{' '}
                 {new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', {

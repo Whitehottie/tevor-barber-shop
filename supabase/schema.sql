@@ -52,7 +52,8 @@ create table if not exists public.barbers (
   slot_interval_minutes integer not null default 30
     check (slot_interval_minutes between 5 and 120),
   session_start_time text not null default '9:00 AM',
-  session_end_time text not null default '4:00 PM'
+  session_end_time text not null default '4:00 PM',
+  avatar_url text
 );
 
 -- Appointments

@@ -35,6 +35,7 @@ type BarberRowExtended = BarberRow & {
   slot_interval_minutes?: number | null;
   session_start_time?: string | null;
   session_end_time?: string | null;
+  avatar_url?: string | null;
 };
 
 export function parseOffDutyDates(value: unknown): string[] {
@@ -150,6 +151,7 @@ export function mapBarber(row: BarberRow): Barber {
     userId: extended.user_id ?? null,
     name: row.name,
     specialty: row.specialty,
+    avatarUrl: extended.avatar_url ?? null,
     availability: mapBarberAvailability(extended) ?? DEFAULT_BARBER_AVAILABILITY
   };
 }

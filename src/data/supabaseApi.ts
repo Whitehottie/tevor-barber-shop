@@ -752,12 +752,71 @@ export async function deleteBarberFromDb(id: string): Promise<void> {
 
 export async function updateBarberInDb(
   id: string,
-  updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name'>>
+  updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name' | 'avatarUrl'>>
 ): Promise<Barber> {
   const base: Record<string, unknown> = {};
   if (updates.specialty !== undefined) base.specialty = updates.specialty;
   if (updates.name !== undefined) base.name = updates.name;
+  if (updates.avatarUrl !== undefined) base.avatar_url = updates.avatarUrl;
   return patchBarberRecord(id, base, updates.availability);
+}
+
+const BARBER_AVATAR_BUCKET = 'barber-avatars';
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+function avatarExtension(file: File): string {
+  const map: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif'
+  };
+  return map[file.type] ?? 'jpg';
+}
+
+export async function uploadBarberAvatar(
+  barberId: string,
+  file: File
+): Promise<Barber> {
+  if (!AVATAR_MIME_TYPES.includes(file.type)) {
+    throw new Error('Use JPG, PNG, WebP, or GIF.');
+  }
+  if (file.size > AVATAR_MAX_BYTES) {
+    throw new Error('Image must be 2 MB or smaller.');
+  }
+
+  const ext = avatarExtension(file);
+  const path = `${barberId}/avatar.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(BARBER_AVATAR_BUCKET)
+    .upload(path, file, { upsert: true, contentType: file.type });
+
+  if (uploadError) {
+    throw new Error(
+      uploadError.message.includes('Bucket not found')
+        ? 'Storage not set up. Run supabase/migrations/add_barber_avatar.sql in Supabase.'
+        : uploadError.message
+    );
+  }
+
+  const { data: urlData } = supabase.storage
+    .from(BARBER_AVATAR_BUCKET)
+    .getPublicUrl(path);
+
+  const avatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+  return updateBarberInDb(barberId, { avatarUrl });
+}
+
+export async function removeBarberAvatar(barberId: string): Promise<Barber> {
+  const barbers = await fetchBarbers();
+  const barber = barbers.find((b) => b.id === barberId);
+  if (barber?.avatarUrl) {
+    const paths = ['jpg', 'png', 'webp', 'gif'].map((e) => `${barberId}/avatar.${e}`);
+    await supabase.storage.from(BARBER_AVATAR_BUCKET).remove(paths);
+  }
+  return updateBarberInDb(barberId, { avatarUrl: null });
 }
 
 function normalizePersonName(name: string): string {
