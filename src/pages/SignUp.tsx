@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { AlertCircleIcon, ArrowLeftIcon } from 'lucide-react';
+import { AlertCircleIcon } from 'lucide-react';
+import { AuthBackLink } from '../components/AuthBackLink';
 import { useApp } from '../data/store';
 import { PasswordInput } from '../components/PasswordInput';
 import { isValidEmail } from '../lib/validation';
@@ -45,10 +46,8 @@ export function SignUp() {
   return (
     <main className="grid min-h-screen place-items-center bg-stone-950 px-4 py-8">
       <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl sm:p-8">
-        <Link to="/signin" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm font-semibold text-slate-700 hover:bg-amber-50">
-          <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" /> Back to Sign In
-        </Link>
-        <div className="mb-6 mt-2 text-center">
+        <AuthBackLink to="/signin">Back to Sign In</AuthBackLink>
+        <div className="mb-6 text-center">
           <img src="/tevor-logo.png" alt="" width={112} height={112} className="mx-auto mb-4 h-24 w-24 object-contain sm:h-28 sm:w-28" />
           <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Create Client Account</h1>
           <p className="mt-2 text-gray-600">Join {BRAND_NAME} to book online</p>

@@ -2,7 +2,8 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../data/store';
 import { PasswordInput } from '../components/PasswordInput';
-import { AlertCircleIcon, ArrowLeftIcon } from 'lucide-react';
+import { AlertCircleIcon } from 'lucide-react';
+import { AuthBackLink } from '../components/AuthBackLink';
 import { BRAND_NAME } from '../lib/bookingConstants';
 import { dashboardPathForRole } from '../lib/routing';
 
@@ -42,11 +43,7 @@ export function SignIn() {
     <div className="min-h-screen bg-stone-950 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-xl p-8">
-          <Link to="/"
-            className="mb-2 inline-flex min-h-10 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm font-semibold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500">
-            <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
-            Back to Home
-          </Link>
+          <AuthBackLink to="/">Back to Home</AuthBackLink>
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
               <img src="/tevor-logo.png" alt="" width={112} height={112} className="h-24 w-24 object-contain sm:h-28 sm:w-28" />
