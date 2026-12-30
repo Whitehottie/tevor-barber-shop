@@ -180,11 +180,8 @@ export function LandingPage() {
 
       <section id="services" className="scroll-mt-20">
         <div className="mx-auto max-w-7xl px-4 py-10 text-center sm:px-6 sm:py-12 lg:px-8">
-          <SectionHeading eyebrow="Our service" title="What we offer" className="mb-3" />
-          <p className="mx-auto max-w-xl leading-6 text-stone-400">
-            Start with our signature {mainService.name}. More services can be added by the shop anytime.
-          </p>
-          <div className="mx-auto mt-8 max-w-md rounded-xl bg-stone-900 p-6 text-center shadow-lg shadow-black/20">
+          <SectionHeading eyebrow="Our service" title="What we offer" />
+          <div className="mx-auto max-w-md rounded-xl bg-stone-900 p-6 text-center shadow-lg shadow-black/20">
             <ScissorsIcon aria-hidden="true" className="mx-auto mb-3 h-9 w-9 text-amber-400" />
             <h3 className="text-xl font-bold capitalize text-white">{mainService.name}</h3>
             <p className="mt-2 text-sm text-stone-400">
