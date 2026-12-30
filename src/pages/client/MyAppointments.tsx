@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, Clock, Eye, MessageSquare, Star, Trash2, UserRound } from 'lucide-react';
+import { CalendarDays, CheckSquare, Clock, Eye, MessageSquare, Square, Star, Trash2, UserRound } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { useApp } from '../../data/store';
-import { canClientCancel, formatQueueNumber, isArchivedAppointment } from '../../lib/appointmentStatus';
+import { canClientCancel, isArchivedAppointment } from '../../lib/appointmentStatus';
 import { parseTimeLabel } from '../../lib/bookingConstants';
 import { bookingDate, bookingTime } from '../admin/dashboardUtils';
 import { BookingStatus, DetailsDialog, FeedbackDialog, type ClientBooking } from './AppointmentDialogs';
@@ -19,25 +19,43 @@ function compareBookings(a: ClientBooking, b: ClientBooking) {
     (parseTimeLabel(bookingTime(a.appointment.time)) ?? 0) - (parseTimeLabel(bookingTime(b.appointment.time)) ?? 0);
 }
 
-function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dialog: OpenDialog) => void }) {
-  const { cancelAppointment, removeAppointmentsFromHistory } = useApp();
+function AppointmentRow({
+  booking,
+  open,
+  selectable = false,
+  selected = false,
+  onToggleSelect
+}: {
+  booking: ClientBooking;
+  open: (dialog: OpenDialog) => void;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
+}) {
+  const { cancelAppointment } = useApp();
   const { confirmAction } = useFeedback();
   const { appointment, service, barber, feedback } = booking;
-  const { id, date, status, time, queueNumber } = appointment;
+  const { id, date, status, time } = appointment;
   const day = new Date(`${date}T12:00:00`);
-  const archived = isArchivedAppointment(status);
   const canRate = status === 'completed' && !feedback;
-  const hasQueue = queueNumber != null && Number.isInteger(queueNumber) && queueNumber > 0;
 
   return (
-    <li className="client-visit">
+    <li className={`client-visit${selectable ? ' is-selecting' : ''}${selected ? ' is-selected' : ''}`}>
+      {selectable && (
+        <button
+          type="button"
+          className="visit-select"
+          aria-label={selected ? 'Deselect appointment' : 'Select appointment'}
+          aria-pressed={selected}
+          onClick={onToggleSelect}
+        >
+          {selected
+            ? <CheckSquare size={18} className="text-amber-600" aria-hidden="true" />
+            : <Square size={18} className="text-slate-400" aria-hidden="true" />}
+        </button>
+      )}
       <div className="visit-status">
         <BookingStatus status={status} />
-        {hasQueue && (
-          <span className="visit-queue font-mono text-xs font-bold tabular-nums tracking-wide text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">
-            {formatQueueNumber(queueNumber)}
-          </span>
-        )}
       </div>
       <time dateTime={date} aria-label={bookingDate(date)} className="visit-date">
         <span className="visit-date-month">
@@ -66,7 +84,7 @@ function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dial
           <ReceiptButton
             id={id}
             label="Receipt"
-            className="visit-btn-receipt border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100"
+            className="visit-btn-receipt border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
           />
         )}
         <button type="button" aria-haspopup="dialog" onClick={() => open({ id, kind: 'details' })}
@@ -98,24 +116,6 @@ function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dial
             {feedback.rating}/5
           </span>
         )}
-        {archived && (
-          <button
-            type="button"
-            aria-label="Remove from history"
-            title="Remove from history"
-            className="visit-btn-remove border-red-200 text-red-600 hover:bg-red-50"
-            onClick={() => confirmAction({
-              title: 'Remove from history?',
-              message: `Remove your ${service?.name || 'appointment'} on ${bookingDate(date)} at ${bookingTime(time)} from your history? The barber and shop owner can still view the record.`,
-              cancelLabel: 'Keep',
-              label: 'Remove',
-              action: () => removeAppointmentsFromHistory([id]),
-              success: 'Removed from your history.'
-            })}
-          >
-            <Trash2 size={14} aria-hidden="true" />
-          </button>
-        )}
       </div>
     </li>
   );
@@ -126,11 +126,11 @@ export function MyAppointments() {
   const { confirmAction } = useFeedback();
   const [filter, setFilter] = useState<Filter>('Active');
   const [historyStatus, setHistoryStatus] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [params, setParams] = useSearchParams();
   const bookingId = params.get('booking');
   const target = appointments.find(item => item.id === bookingId && item.ownerId === currentUser?.id);
-
 
   useEffect(() => {
     if (!target || (params.has('rate') && target.status !== 'completed')) return;
@@ -139,6 +139,10 @@ export function MyAppointments() {
     setDialog({ id: target.id, kind: params.has('rate') ? 'feedback' : 'details' });
     setParams({}, { replace: true });
   }, [params, setParams, target]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [filter, historyStatus]);
 
   const feedbackById = new Map(appointmentFeedback.map(item => [item.appointmentId, item]));
   const active: ClientBooking[] = [];
@@ -162,8 +166,41 @@ export function MyAppointments() {
   const visibleBookings = filteringHistory
     ? history.filter(item => item.appointment.status === historyStatus)
     : groups[filter];
+  const visibleIds = visibleBookings.map(item => item.appointment.id);
+  const activeSelectedIds = visibleIds.filter(id => selectedIds.has(id));
+  const allSelected = visibleIds.length > 0 && activeSelectedIds.length === visibleIds.length;
   const selected = dialog && visibleBookings.find(item => item.appointment.id === dialog.id);
   const close = () => setDialog(null);
+
+  function toggleOne(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setSelectedIds(allSelected ? new Set() : new Set(visibleIds));
+  }
+
+  function confirmDeleteSelected() {
+    if (!activeSelectedIds.length) return;
+    const count = activeSelectedIds.length;
+    const label = `${count} ${count === 1 ? 'appointment' : 'appointments'}`;
+    confirmAction({
+      title: `Delete ${label} from history?`,
+      message: `Remove ${label} from your history? The barber and shop owner can still view the records.`,
+      cancelLabel: 'Keep',
+      label: 'Delete',
+      action: async () => {
+        await removeAppointmentsFromHistory(activeSelectedIds);
+        setSelectedIds(new Set());
+      },
+      success: `Removed ${label} from your history.`
+    });
+  }
 
   return (
     <section className="admin-panel client-appointments [overflow-wrap:anywhere]" aria-label="Appointments">
@@ -184,36 +221,60 @@ export function MyAppointments() {
         )}
       </div>
       {filter === 'History' && visibleBookings.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2 sm:px-4">
-          <span className="text-xs font-medium text-slate-500">
-            {visibleBookings.length} {filteringHistory ? historyStatus : 'past'}{' '}
-            {visibleBookings.length === 1 ? 'record' : 'records'}
-          </span>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
-            onClick={() => {
-              const ids = visibleBookings.map(item => item.appointment.id);
-              const label = `${ids.length} ${ids.length === 1 ? 'appointment' : 'appointments'}`;
-              confirmAction({
-                title: filteringHistory ? `Clear ${historyStatus} history?` : 'Clear appointment history?',
-                message: `Remove ${label} from your history? The barber and shop owner can still view the records.`,
-                cancelLabel: 'Keep history',
-                label: 'Clear history',
-                action: () => removeAppointmentsFromHistory(ids),
-                success: `Removed ${label} from your history.`
-              });
-            }}
-          >
-            <Trash2 size={13} aria-hidden="true" />
-            {filteringHistory ? `Clear ${historyStatus}` : 'Clear history'}
-          </button>
+        <div
+          className={`flex min-h-11 items-center justify-between gap-3 border-b border-slate-200 px-3.5 sm:px-[1.125rem] ${
+            activeSelectedIds.length > 0 ? 'bg-amber-50' : 'bg-slate-50/70'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleAll}
+              aria-pressed={allSelected}
+              className="inline-flex items-center gap-2 rounded-md py-1 text-xs font-semibold text-slate-700 hover:text-slate-950"
+            >
+              {allSelected
+                ? <CheckSquare size={18} className="text-amber-600" aria-hidden="true" />
+                : <Square size={18} className="text-slate-400" aria-hidden="true" />}
+              {activeSelectedIds.length > 0 ? `${activeSelectedIds.length} selected` : 'Select all'}
+            </button>
+            {activeSelectedIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="text-xs font-medium text-slate-500 hover:text-slate-800 hover:underline"
+              >
+                Clear
+              </button>
+            ) : (
+              <span className="text-xs text-slate-500">
+                {visibleBookings.length} {visibleBookings.length === 1 ? 'record' : 'records'}
+              </span>
+            )}
+          </div>
+          {activeSelectedIds.length > 0 && (
+            <button
+              type="button"
+              onClick={confirmDeleteSelected}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              Delete ({activeSelectedIds.length})
+            </button>
+          )}
         </div>
       )}
       {visibleBookings.length ? (
         <ul className="divide-y divide-slate-200">
           {visibleBookings.map(booking => (
-            <AppointmentRow key={booking.appointment.id} booking={booking} open={setDialog} />
+            <AppointmentRow
+              key={booking.appointment.id}
+              booking={booking}
+              open={setDialog}
+              selectable={filter === 'History'}
+              selected={selectedIds.has(booking.appointment.id)}
+              onToggleSelect={() => toggleOne(booking.appointment.id)}
+            />
           ))}
         </ul>
       ) : (
