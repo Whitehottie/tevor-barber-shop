@@ -212,33 +212,14 @@ export async function signInWithEmail(
   }
 }
 
-/** Upgrade client→provider when a barber row exists; ensure barbers link */
+/** A legacy client can only be a barber if the shop already linked their account ID. */
 export async function ensureProviderAccountReady(user: User): Promise<User> {
-  let profile = user;
-
-  if (profile.role === 'client') {
-    const barbers = await fetchBarbers();
-    const linked =
-      findBarberForUser(barbers, profile.id) ??
-      barbers.find((b) => !b.userId && namesMatch(b.name, profile.name));
-    if (linked) {
-      if (!linked.userId) {
-        await linkBarberUserId(linked.id, profile.id);
-      }
-      await updateProfileInDb(profile.id, { role: 'provider' });
-      profile = { ...profile, role: 'provider' };
-    }
-  }
-
-  if (profile.role === 'provider') {
-    try {
-      await ensureBarberProfileForProvider(profile);
-    } catch (err) {
-      console.error('ensureBarberProfileForProvider:', err);
-    }
-  }
-
-  return profile;
+  if (user.role !== 'client') return user;
+  const { data, error } = await supabase.from('barbers').select('id').eq('user_id', user.id).limit(1);
+  if (error) throw error;
+  if (!data?.length) return user;
+  await updateProfileInDb(user.id, { role: 'provider' });
+  return { ...user, role: 'provider' };
 }
 
 async function registerAccount(input: SignUpInput, role: 'client' | 'provider') {
@@ -757,20 +738,6 @@ export async function removeBarberAvatar(barberId: string): Promise<Barber> {
   return updateBarberInDb(barberId, { avatarUrl: null });
 }
 
-function normalizePersonName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function namesMatch(a: string, b: string): boolean {
-  const na = normalizePersonName(a);
-  const nb = normalizePersonName(b);
-  if (na === nb) return true;
-  if (na.length >= 3 && nb.length >= 3) {
-    return na.includes(nb) || nb.includes(na);
-  }
-  return false;
-}
-
 export function findBarberForUser(
   barbers: Barber[],
   userId: string
@@ -778,69 +745,39 @@ export function findBarberForUser(
   return barbers.find((b) => b.userId === userId);
 }
 
-/** Resolve barber row for logged-in provider (by user_id or name) */
-export function resolveProviderBarber(
-  user: User | null,
-  barbers: Barber[]
-): Barber | undefined {
-  if (!user) return undefined;
-  const byUserId = findBarberForUser(barbers, user.id);
-  if (byUserId) return byUserId;
-  return barbers.find((b) => b.userId === user.id || namesMatch(b.name, user.name));
+export function resolveProviderBarber(user: User | null, barbers: Barber[]): Barber | undefined {
+  return user?.role === 'provider' ? findBarberForUser(barbers, user.id) : undefined;
 }
 
-async function linkBarberUserId(barberId: string, userId: string): Promise<Barber> {
-  const { data, error } = await supabase
-    .from('barbers')
-    .update({ user_id: userId })
-    .eq('id', barberId)
-    .select()
-    .single();
-  if (error) throw error;
+export async function linkBarberUserId(barberId: string, userId: string): Promise<Barber> {
+  const { data, error } = await supabase.from('barbers')
+    .update({ user_id: userId }).eq('id', barberId).is('user_id', null).select().single();
+  if (error || !data) throw new Error('Could not link this profile. Check whether it is already linked.');
   return mapBarber(data);
 }
 
-/**
- * Ensures every provider account has a linked row in barbers (barbers).
- * Creates, links by name, or returns existing — requires provider insert/update RLS.
- */
-export async function ensureBarberProfileForProvider(user: User): Promise<Barber> {
-  let barbers = await fetchBarbers();
+// Recheck against the database only after a successful roster load found no link.
+// An existing unassigned listing may hold bookings. Only the owner can identify it.
+export async function ensureBarberProfileForProvider(user: User): Promise<Barber | null> {
+  if (user.role !== 'provider') return null;
+  const { data, error } = await supabase.from('barbers').select('*')
+    .or(`user_id.eq.${user.id},user_id.is.null`);
+  if (error) throw error;
+  const linked = data.find(row => row.user_id === user.id);
+  if (linked) return mapBarber(linked);
+  if (data.length) return null;
 
-  let barber = findBarberForUser(barbers, user.id);
-  if (barber) return barber;
-
-  const orphanByName = barbers.find((b) => !b.userId && namesMatch(b.name, user.name));
-  if (orphanByName) {
-    return linkBarberUserId(orphanByName.id, user.id);
-  }
-
-  let insertError: unknown = null;
+  // A stable recovery ID makes concurrent retries across tabs idempotent.
   try {
     return await insertBarberRecord(
-      {
-        user_id: user.id,
-        name: user.name,
-        specialty: 'Classic Cuts'
-      },
-      DEFAULT_BARBER_AVAILABILITY
+      { id: user.id, user_id: user.id, name: user.name, specialty: 'Classic Cuts' },
+      { ...DEFAULT_BARBER_AVAILABILITY, acceptingBookings: false }
     );
   } catch (err) {
-    insertError = err;
-    console.error('ensureBarberProfileForProvider insert:', err);
+    const { data: existing } = await supabase.from('barbers').select('*').eq('user_id', user.id).maybeSingle();
+    if (existing) return mapBarber(existing);
+    throw err;
   }
-
-  barbers = await fetchBarbers();
-  barber = resolveProviderBarber(user, barbers);
-  if (barber?.userId === user.id) {
-    return barber;
-  }
-
-  throw new Error(
-    insertError instanceof Error
-      ? insertError.message
-      : 'Could not link barber profile. Ask admin to match your name to your barber listing, or run supabase/migrations/barber_system_fixes.sql in Supabase.'
-  );
 }
 
 export async function fetchBarberRecordProfiles(signal?: AbortSignal): Promise<BarberRecordProfile[]> {

@@ -11,6 +11,7 @@ import { ClientDashboard } from './pages/client/ClientDashboard';
 import { BookAppointment } from './pages/client/BookAppointment';
 import { MyAppointments } from './pages/client/MyAppointments';
 import { ProviderDashboard } from './pages/provider/ProviderDashboard';
+import { BarberScheduleLayout } from './pages/provider/BarberScheduleLayout';
 import { ScheduleStatusPage } from './pages/provider/ScheduleStatusPage';
 import { AppointmentDetail } from './pages/provider/AppointmentDetail';
 import { DashboardLayout } from './components/DashboardLayout';
@@ -70,11 +71,13 @@ export function App() {
                 </ProtectedRoute>
               }>
               <Route index element={<Navigate to="dashboard" replace />} />
-              <Route path="dashboard" element={<ProviderDashboard />} />
-              <Route path="appointments" element={<Navigate to="pending" replace />} />
-              <Route path="appointments/:status" element={<ScheduleStatusPage />} />
-              <Route path="appointment/:id" element={<AppointmentDetail />} />
-              <Route path="schedule" element={<ManageSchedule />} />
+              <Route element={<BarberScheduleLayout />}>
+                <Route path="dashboard" element={<ProviderDashboard />} />
+                <Route path="appointments" element={<Navigate to="pending" replace />} />
+                <Route path="appointments/:status" element={<ScheduleStatusPage />} />
+                <Route path="appointment/:id" element={<AppointmentDetail />} />
+                <Route path="schedule" element={<ManageSchedule />} />
+              </Route>
               <Route path="client-records" element={<MyClientRecords />} />
               <Route path="settings" element={<Settings />} />
             </Route>

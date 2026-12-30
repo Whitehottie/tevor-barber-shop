@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ClockIcon, ChevronRight } from 'lucide-react';
 import { useApp } from '../../data/store';
-import { resolveProviderBarber } from '../../data/supabaseApi';
+import type { ScheduleContext } from './BarberScheduleLayout';
 import { getAppointmentCompletionDate } from '../../lib/appointmentStatus';
 import { AppointmentSchedule } from './AppointmentSchedule';
 import { scheduleStatuses } from './scheduleStatus';
@@ -26,22 +26,8 @@ function ScheduleClock() {
 }
 
 export function ProviderDashboard() {
-  const { currentUser, appointments, services, barbers, loading, ensureMyBarberProfile } = useApp();
-  const { today } = useOutletContext<{ today: string }>();
-  const [linkingProfile, setLinkingProfile] = useState(false);
-  const currentBarber = resolveProviderBarber(currentUser, barbers);
-  const barberId = currentBarber?.id;
-
-  useEffect(() => {
-    if (loading || !currentUser || currentBarber) return;
-    setLinkingProfile(true);
-    ensureMyBarberProfile().finally(() => setLinkingProfile(false));
-  }, [loading, currentUser, currentBarber, ensureMyBarberProfile]);
-
-  const providerAppointments = useMemo(
-    () => barberId ? appointments.filter(appointment => appointment.barberId === barberId) : [],
-    [appointments, barberId]
-  );
+  const { services } = useApp();
+  const { today, barber, shopAppointments: providerAppointments } = useOutletContext<ScheduleContext>();
 
   const todayAppointments = providerAppointments.filter(appointment => appointment.date === today);
   const completedToday = providerAppointments.filter(appointment => getAppointmentCompletionDate(appointment) === today);
@@ -57,14 +43,6 @@ export function ProviderDashboard() {
 
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="min-w-0 space-y-4">
-      {!currentBarber && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-4 text-sm">
-          {linkingProfile
-            ? 'Linking your barber profile…'
-            : 'Your account is not linked to a barber profile. Ask the barber shop owner to match your login name to your barber listing, or run supabase/migrations/barber_system_fixes.sql in Supabase.'}
-        </div>
-      )}
-
       <div className="flex items-baseline justify-between gap-3">
         <h2>Appointment totals</h2>
         <p className="text-sm text-slate-600">All dates</p>
@@ -99,7 +77,7 @@ export function ProviderDashboard() {
         </dl>
       </section>
 
-      {currentBarber && <AppointmentSchedule appointments={providerAppointments} barber={currentBarber.name} today={today} />}
+      <AppointmentSchedule appointments={providerAppointments} barber={barber.name} today={today} />
     </motion.div>
   );
 }

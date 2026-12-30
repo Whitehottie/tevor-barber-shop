@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, NavLink, Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { useApp } from '../../data/store';
-import { resolveProviderBarber } from '../../data/supabaseApi';
+import type { ScheduleContext } from './BarberScheduleLayout';
 import { getAppointmentStatusBadgeClass, getAppointmentStatusLabel } from '../../lib/appointmentStatus';
 import { formatDisplayDate, inputValueToTimeLabel, parseTimeLabel } from '../../lib/bookingConstants';
 import { appointmentFilters, getScheduleStatus } from './scheduleStatus';
@@ -18,15 +18,15 @@ export function ScheduleStatusPage() {
   const { status } = useParams();
   const { key: locationKey } = useLocation();
   const [detailsId, setDetailsId] = useState<string | null>(null);
-  const { currentUser, barbers, appointments, users, services, loading } = useApp();
+  const { users, services, loading } = useApp();
+  const { shopAppointments } = useOutletContext<ScheduleContext>();
   const group = getScheduleStatus(status);
   useEffect(() => { setDetailsId(null); }, [locationKey]);
   if (!group) return <Navigate to="/provider/appointments/pending" replace />;
 
-  const barber = resolveProviderBarber(currentUser, barbers);
   const order = group.id === 'pending' || group.id === 'upcoming' ? 1 : -1;
-  const rows = appointments
-    .filter(appointment => appointment.barberId === barber?.id && group.matches(appointment.status))
+  const rows = shopAppointments
+    .filter(appointment => group.matches(appointment.status))
     .sort((a, b) => order * (
       a.date.localeCompare(b.date) ||
       (parseTimeLabel(displayTime(a.time)) ?? 0) - (parseTimeLabel(displayTime(b.time)) ?? 0)

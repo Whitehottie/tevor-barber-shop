@@ -17,8 +17,7 @@ export function ManageStaff({ providers }: { providers: User[] }) {
   const selected = providers.find(provider => provider.id === selectedId);
 
   function profileFor(provider: User) {
-    return barbers.find(barber => barber.userId === provider.id) ??
-      barbers.find(barber => !barber.userId && barber.name === provider.name);
+    return barbers.find(barber => barber.userId === provider.id);
   }
 
   return (
@@ -76,7 +75,10 @@ export function ManageStaff({ providers }: { providers: User[] }) {
 }
 
 function StaffDetails({ provider, barber, close }: { provider: User; barber?: Barber; close: () => void }) {
-  const { addBarber, updateBarber, deleteBarberAccount } = useApp();
+  const { barbers, loading, loadError, linkBarberProfile, addBarber, updateBarber, deleteBarberAccount } = useApp();
+  const unassigned = barbers.filter(row => !row.userId);
+  const [listingId, setListingId] = useState('');
+  const listing = unassigned.find(row => row.id === listingId);
   const { confirmAction } = useFeedback();
   const dialog = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
@@ -186,16 +188,38 @@ function StaffDetails({ provider, barber, close }: { provider: User; barber?: Ba
               </button>
             </div>
           </>
+        ) : loading || loadError ? (
+          <p role="status" className="mt-2 text-sm text-slate-600">
+            {loadError ? 'Barber profiles unavailable. Please retry.' : 'Loading barber profiles…'}
+          </p>
         ) : (
           <>
-            <p className="mt-2 text-sm text-slate-600">No barber profile found.</p>
-            <button type="button" disabled={saving} onClick={() => void save(() => addBarber({
+            <p className="mt-2 text-sm text-slate-600">No profile linked to this account.</p>
+            {unassigned.length > 0 && (
+              <div className="mt-3 space-y-2 text-sm">
+                <label htmlFor="barber-listing" className="block font-medium">Link an existing profile</label>
+                <select id="barber-listing" className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                  value={listing?.id ?? ''} disabled={saving} onChange={event => setListingId(event.target.value)}>
+                  <option value="">Choose an unlinked profile</option>
+                  {unassigned.map(row => (
+                    <option key={row.id} value={row.id}>{row.name} · {row.specialty} · {row.id.slice(0, 8)}</option>
+                  ))}
+                </select>
+                <p className="text-slate-600">This account will have access to the selected profile’s appointments.</p>
+                <button type="button" disabled={saving || !listing}
+                  onClick={() => listing && void save(() => linkBarberProfile(listing.id, provider.id), 'Barber profile linked.')}
+                  className="min-h-10 rounded-lg bg-amber-400 px-3 font-semibold hover:bg-amber-500 disabled:opacity-50">
+                  Link profile
+                </button>
+              </div>
+            )}
+            <button type="button" disabled={saving || !!listing} onClick={() => void save(() => addBarber({
               name,
               specialty: 'Classic Cuts',
               userId: provider.id,
               availability: DEFAULT_BARBER_AVAILABILITY
             }), 'Barber profile created.')}
-              className="mt-3 min-h-10 rounded-lg bg-amber-400 px-3 text-sm font-semibold hover:bg-amber-500 disabled:opacity-50">
+              className="mt-3 min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-amber-50 disabled:opacity-50">
               Create profile
             </button>
           </>

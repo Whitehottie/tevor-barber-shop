@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import { useParams } from 'react-router-dom';
+import { useOutletContext, useParams } from 'react-router-dom';
+import type { ScheduleContext } from './BarberScheduleLayout';
 import { CalendarDays, UserIcon } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { useApp } from '../../data/store';
@@ -15,8 +16,9 @@ import { bookingDate, bookingTime } from '../admin/dashboardUtils';
 
 export function AppointmentDetail() {
   const { id } = useParams<{ id: string }>();
-  const { appointments, loading, appointmentFeedback } = useApp();
-  const appointment = appointments.find(item => item.id === id);
+  const { loading, appointmentFeedback } = useApp();
+  const { shopAppointments } = useOutletContext<ScheduleContext>();
+  const appointment = shopAppointments.find(item => item.id === id);
   const review = appointmentFeedback.find(item => item.appointmentId === id);
 
   if (!appointment) {

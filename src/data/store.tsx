@@ -110,7 +110,8 @@ interface AppState {
   ) => Promise<AppointmentFeedback>;
   deleteAppointmentFeedback: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
-  ensureMyBarberProfile: () => Promise<void>;
+  ensureMyBarberProfile: () => Promise<boolean>;
+  linkBarberProfile: (barberId: string, providerId: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppState | undefined>(undefined);
@@ -451,18 +452,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const ensureMyBarberProfile = useCallback(async () => {
-    if (!currentUser) return;
-    try {
-      const profile = await api.ensureProviderAccountReady(currentUser);
-      if (profile.role !== currentUser.role) {
-        setCurrentUser(profile);
-      }
-      const barbers = await api.fetchBarbers();
-      setBarbers(barbers);
-    } catch (err) {
-      console.error('ensureMyBarberProfile:', err);
+    if (!currentUser || currentUser.role !== 'provider') return false;
+    const barber = await api.ensureBarberProfileForProvider(currentUser);
+    if (!barber) return false;
+    setBarbers(previous => [...previous.filter(row => row.id !== barber.id), barber]);
+    stream.invalidate('appointments');
+    return true;
+  }, [currentUser, setBarbers, stream]);
+
+  const linkBarberProfile = async (barberId: string, providerId: string) => {
+    if (role !== 'admin' || !users.some(user => user.id === providerId && user.role === 'provider') ||
+        barbers.some(row => row.userId === providerId)) {
+      throw new Error('Select a barber account without a profile.');
     }
-  }, [currentUser, setBarbers]);
+    const barber = await api.linkBarberUserId(barberId, providerId);
+    setBarbers(previous => previous.map(row => row.id === barber.id ? barber : row));
+  };
 
   const addBarberRecordProfile = async (owner: User, startDate: string) => {
     const profile = await api.insertBarberRecordProfile(owner, startDate);
@@ -589,6 +594,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addAppointmentFeedback,
     deleteAppointmentFeedback,
     refreshData,
+    linkBarberProfile,
     ensureMyBarberProfile
   };
 
