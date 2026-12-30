@@ -73,7 +73,7 @@ export function App() {
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route element={<BarberScheduleLayout />}>
                 <Route path="dashboard" element={<ProviderDashboard />} />
-                <Route path="appointments" element={<Navigate to="pending" replace />} />
+                <Route path="appointments" element={<Navigate to="active" replace />} />
                 <Route path="appointments/:status" element={<ScheduleStatusPage />} />
                 <Route path="appointment/:id" element={<AppointmentDetail />} />
                 <Route path="schedule" element={<ManageSchedule />} />

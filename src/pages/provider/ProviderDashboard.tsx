@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ClockIcon, ChevronRight } from 'lucide-react';
+import { ClockIcon } from 'lucide-react';
+import { AppointmentHistory } from '../../components/AppointmentHistory';
 import { useApp } from '../../data/store';
 import type { ScheduleContext } from './BarberScheduleLayout';
-import { getAppointmentCompletionDate } from '../../lib/appointmentStatus';
+import { getAppointmentCompletionDate, isActiveAppointment } from '../../lib/appointmentStatus';
 import { AppointmentSchedule } from './AppointmentSchedule';
-import { scheduleStatuses } from './scheduleStatus';
+import { activeStatuses } from './scheduleStatus';
 
 function ScheduleClock() {
   const [now, setNow] = useState(() => new Date());
@@ -29,6 +30,7 @@ export function ProviderDashboard() {
   const { services } = useApp();
   const { today, barber, shopAppointments: providerAppointments } = useOutletContext<ScheduleContext>();
 
+  const activeAppointments = providerAppointments.filter(appointment => isActiveAppointment(appointment.status));
   const todayAppointments = providerAppointments.filter(appointment => appointment.date === today);
   const completedToday = providerAppointments.filter(appointment => getAppointmentCompletionDate(appointment) === today);
   const totalToday = new Set([...todayAppointments, ...completedToday].map(appointment => appointment.id)).size;
@@ -42,25 +44,29 @@ export function ProviderDashboard() {
   ];
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="min-w-0 space-y-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2>Appointment totals</h2>
-        <p className="text-sm text-slate-600">All dates</p>
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="admin-home min-w-0 space-y-4">
+      <div className="admin-panel admin-dashboard-tools">
+        <nav aria-labelledby="active-appointments-heading">
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="active-appointments-heading">Active appointments</h2>
+            <Link to="/provider/appointments/active" className="text-xs text-amber-800 hover:underline">
+              View all ({activeAppointments.length})
+            </Link>
+          </header>
+          <div className="grid grid-cols-3 gap-1 sm:gap-2">
+            {activeStatuses.map(({ id, label, matches, color }) => (
+              <Link key={id} to={`/provider/appointments/${id}`}
+                className="flex-col justify-center bg-slate-50 px-1 py-3 text-center hover:bg-amber-50">
+                <span className="text-xs font-medium text-slate-700 sm:text-sm">{label}</span>
+                <span className={`text-xl font-bold tabular-nums ${color}`}>
+                  {activeAppointments.filter(appointment => matches(appointment.status)).length}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </nav>
+        <AppointmentHistory role="provider" />
       </div>
-      <nav className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Appointments by status">
-        {scheduleStatuses.map(({ id, label, matches, color }) => (
-          <Link key={id} to={`/provider/appointments/${id}`}
-            className="admin-panel flex flex-wrap items-center justify-between gap-1 p-3 text-left transition hover:border-amber-400 hover:bg-amber-50 sm:p-4">
-            <span className="text-sm font-medium text-slate-700">{label}</span>
-            <span className="inline-flex items-center gap-1">
-              <span className={`text-2xl font-bold tabular-nums ${color}`}>
-                {providerAppointments.filter(appointment => matches(appointment.status)).length}
-              </span>
-              <ChevronRight aria-hidden="true" size={16} className="shrink-0 text-slate-500" />
-            </span>
-          </Link>
-        ))}
-      </nav>
 
       <section className="admin-panel p-4" aria-labelledby="schedule-summary-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -77,7 +83,7 @@ export function ProviderDashboard() {
         </dl>
       </section>
 
-      <AppointmentSchedule appointments={providerAppointments} barber={barber.name} today={today} />
+      <AppointmentSchedule appointments={activeAppointments} barber={barber.name} today={today} />
     </motion.div>
   );
 }

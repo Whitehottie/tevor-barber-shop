@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Trash2 } from 'lucide-react';
+import { useFeedback } from '../../components/ActionFeedback';
+import { BookingMenu } from '../../components/BookingMenu';
 import { useApp } from '../../data/store';
 import type { ScheduleContext } from './BarberScheduleLayout';
 import { getAppointmentStatusBadgeClass, getAppointmentStatusLabel } from '../../lib/appointmentStatus';
 import { formatDisplayDate, inputValueToTimeLabel, parseTimeLabel } from '../../lib/bookingConstants';
-import { appointmentFilters, getScheduleStatus } from './scheduleStatus';
+import { appointmentFilters, getScheduleStatus, historyFilters } from './scheduleStatus';
 import { AppointmentDetailsDialog } from './AppointmentDetailsDialog';
 
 function displayTime(time: string) {
@@ -18,13 +20,16 @@ export function ScheduleStatusPage() {
   const { status } = useParams();
   const { key: locationKey } = useLocation();
   const [detailsId, setDetailsId] = useState<string | null>(null);
-  const { users, services, loading } = useApp();
+  const { users, services, loading, deleteAppointments } = useApp();
+  const { confirmAction } = useFeedback();
   const { shopAppointments } = useOutletContext<ScheduleContext>();
   const group = getScheduleStatus(status);
   useEffect(() => { setDetailsId(null); }, [locationKey]);
-  if (!group) return <Navigate to="/provider/appointments/pending" replace />;
+  if (!group) return <Navigate to="/provider/appointments/active" replace />;
 
-  const order = group.id === 'pending' || group.id === 'upcoming' ? 1 : -1;
+  const history = historyFilters.some(filter => filter.id === group.id);
+  const filters = history ? historyFilters : appointmentFilters;
+  const order = history ? -1 : 1;
   const rows = shopAppointments
     .filter(appointment => group.matches(appointment.status))
     .sort((a, b) => order * (
@@ -37,19 +42,22 @@ export function ScheduleStatusPage() {
     <section className="admin-panel text-slate-900" aria-label={`${group.label} appointments list`}>
       {completedDetails && <AppointmentDetailsDialog appointment={completedDetails} close={() => setDetailsId(null)} />}
       <div className="user-nav">
-        <nav aria-label="Appointment status">
-          {appointmentFilters.map(item => (
+        <nav aria-label={history ? 'Appointment history' : 'Active appointments'}>
+          {filters.map(item => (
             <NavLink key={item.id} to={`/provider/appointments/${item.id}`}>{item.label}</NavLink>
           ))}
         </nav>
       </div>
-      <p className="border-b border-slate-200 px-4 py-3 text-sm text-slate-600">
-        {rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm text-slate-600">
+        <span>{rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}</span>
+        <Link className="font-medium text-amber-800 hover:underline"
+          to={history ? '/provider/appointments/active' : '/provider/appointments/completed'}>
+          {history ? 'View active' : 'View history'}
+        </Link>
+      </div>
       {rows.length === 0 ? (
         <p className="p-6 text-center text-sm text-slate-600" role="status">
-          {loading ? 'Loading appointments…' :
-            group.id === 'all' ? 'No appointments yet.' : `No ${group.label.toLowerCase()} appointments.`}
+          {loading ? 'Loading appointments…' : `No ${group.label.toLowerCase()} appointments.`}
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 px-4">
@@ -77,7 +85,7 @@ export function ScheduleStatusPage() {
               </>
             );
             return (
-              <li key={appointment.id} className="py-3">
+              <li key={appointment.id} className="flex items-center gap-2 py-3">
                 {appointment.status === 'completed' ? (
                   <button type="button" className={rowClass} aria-haspopup="dialog"
                     onClick={() => setDetailsId(appointment.id)}>
@@ -87,6 +95,22 @@ export function ScheduleStatusPage() {
                   <Link to={`/provider/appointment/${appointment.id}`} state={{ scheduleStatus: group.id }} className={rowClass}>
                     {row}
                   </Link>
+                )}
+                {history && (
+                  <BookingMenu client={client}>{closeMenu => (
+                    <button type="button" className="booking-delete" onClick={() => {
+                      closeMenu();
+                      confirmAction({
+                        title: 'Delete appointment?',
+                        message: `This will permanently delete the appointment for ${client} on ${formatDisplayDate(appointment.date)} at ${displayTime(appointment.time)}.`,
+                        label: 'Delete appointment',
+                        success: 'Appointment deleted.',
+                        action: () => deleteAppointments([appointment.id])
+                      });
+                    }}>
+                      <Trash2 aria-hidden="true" />Delete
+                    </button>
+                  )}</BookingMenu>
                 )}
               </li>
             );

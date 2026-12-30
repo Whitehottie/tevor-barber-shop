@@ -1,16 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, CalendarIcon, CircleX, Trash2 } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, CalendarIcon, CircleX } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { BookingMenu } from '../../components/BookingMenu';
 import { RescheduleDialog } from '../../components/RescheduleDialog';
 import { useApp } from '../../data/store';
 import type { Appointment } from '../../data/types';
-import { canBarberCheckIn, isArchivedAppointment, needsBarberConfirmation } from '../../lib/appointmentStatus';
+import { canBarberCheckIn, needsBarberConfirmation } from '../../lib/appointmentStatus';
 import { formatDisplayDate, parseTimeLabel } from '../../lib/bookingConstants';
 import { BookingCells } from '../admin/BookingCells';
 import { bookingDate, bookingTime } from '../admin/dashboardUtils';
-import { AppointmentDetailsDialog } from './AppointmentDetailsDialog';
 import '../admin/appointments.css';
 
 export function AppointmentSchedule({ appointments, barber, today }: {
@@ -18,12 +17,10 @@ export function AppointmentSchedule({ appointments, barber, today }: {
   barber: string;
   today: string;
 }) {
-  const { users, services, loading, updateAppointment, cancelAppointment, deleteAppointments } = useApp();
+  const { users, services, loading, updateAppointment, cancelAppointment } = useApp();
   const { confirmAction, run } = useFeedback();
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
-  const [detailsId, setDetailsId] = useState<string | null>(null);
   const rescheduling = appointments.find(appointment => appointment.id === rescheduleId);
-  const completedDetails = appointments.find(appointment => appointment.id === detailsId && appointment.status === 'completed');
   const days = useMemo(() => {
     const byDate = new Map<string, Appointment[]>();
     for (const appointment of appointments) {
@@ -59,21 +56,10 @@ export function AppointmentSchedule({ appointments, barber, today }: {
     });
   }
 
-  function confirmDelete(appointment: Appointment, client: string) {
-    confirmAction({
-      title: 'Delete appointment?',
-      message: `This will permanently delete the appointment for ${client} on ${bookingDate(appointment.date)}.`,
-      label: 'Delete appointment',
-      success: 'Appointment deleted.',
-      action: () => deleteAppointments([appointment.id])
-    });
-  }
-
   return (
     <section className="admin-panel appointment-schedule p-4" aria-labelledby="schedule-appointments-title">
       <h2 id="schedule-appointments-title" className="mb-3">Appointments</h2>
       {rescheduling && <RescheduleDialog booking={rescheduling} close={() => setRescheduleId(null)} />}
-      {completedDetails && <AppointmentDetailsDialog appointment={completedDetails} close={() => setDetailsId(null)} />}
       {days.length > 0 ? (
         <div className="booking-list">
           <table aria-labelledby="schedule-appointments-title">
@@ -101,7 +87,6 @@ export function AppointmentSchedule({ appointments, barber, today }: {
                   const { id, status } = appointment;
                   const pending = needsBarberConfirmation(status);
                   const canCheckIn = canBarberCheckIn(status);
-                  const archived = isArchivedAppointment(status);
                   const primary = pending
                     ? { label: 'Confirm', status: 'confirmed' as const, message: 'Appointment confirmed.' }
                     : canCheckIn
@@ -123,18 +108,9 @@ export function AppointmentSchedule({ appointments, barber, today }: {
                           )}
                           <BookingMenu client={client}>{closeMenu => (
                             <>
-                              {status === 'completed' ? (
-                                <button type="button" aria-haspopup="dialog" onClick={() => {
-                                  closeMenu();
-                                  setDetailsId(id);
-                                }}>
-                                  <ArrowUpRight aria-hidden="true" />View Details
-                                </button>
-                              ) : (
-                                <Link to={`/provider/appointment/${id}`} onClick={closeMenu}>
-                                  <ArrowUpRight aria-hidden="true" />View Details
-                                </Link>
-                              )}
+                              <Link to={`/provider/appointment/${id}`} onClick={closeMenu}>
+                                <ArrowUpRight aria-hidden="true" />View Details
+                              </Link>
                               {(pending || canCheckIn) && (
                                 <>
                                   <button type="button" onClick={() => {
@@ -151,14 +127,6 @@ export function AppointmentSchedule({ appointments, barber, today }: {
                                   </button>
                                 </>
                               )}
-                              {archived && (
-                                <button type="button" className="booking-delete" onClick={() => {
-                                  closeMenu();
-                                  confirmDelete(appointment, client);
-                                }}>
-                                  <Trash2 aria-hidden="true" />Delete
-                                </button>
-                              )}
                             </>
                           )}</BookingMenu>
                         </div>
@@ -173,7 +141,7 @@ export function AppointmentSchedule({ appointments, barber, today }: {
       ) : (
         <div className="px-4 py-7 text-center text-slate-600" role="status">
           <CalendarIcon aria-hidden="true" className="mx-auto mb-3 h-8 w-8 text-slate-300" />
-          {loading ? 'Loading appointments…' : 'No appointments yet.'}
+          {loading ? 'Loading appointments…' : 'No active appointments.'}
         </div>
       )}
     </section>
