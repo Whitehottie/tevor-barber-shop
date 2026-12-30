@@ -121,7 +121,7 @@ export function LandingPage() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-xl md:max-w-none">
+          <div className="relative mx-auto hidden w-full max-w-xl md:block md:max-w-none">
             <div className="relative overflow-hidden rounded-xl bg-stone-900 shadow-xl shadow-black/30">
               <img
                 src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1400&q=85"

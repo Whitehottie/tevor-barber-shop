@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BRAND_NAME } from '../lib/bookingConstants';
-import { MenuIcon, XIcon, ScissorsIcon } from 'lucide-react';
+import { MenuIcon, XIcon } from 'lucide-react';
 
 const landingNavLinks = [
   { id: 'home', label: 'Home' },
@@ -57,7 +57,8 @@ export function Navbar() {
     <nav aria-label="Main navigation" className="sticky top-0 z-50 border-b border-stone-800 bg-stone-950/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link to="/" className="flex min-w-0 items-center gap-2">
-          <ScissorsIcon aria-hidden="true" className="h-7 w-7 shrink-0 text-amber-400" />
+          <img src="/tevor-logo.png" alt="" width={40} height={40}
+            className="h-9 w-9 shrink-0 rounded-full object-contain sm:h-10 sm:w-10" />
           <span className="truncate text-sm font-bold text-white sm:text-base">
             {BRAND_NAME}
           </span>

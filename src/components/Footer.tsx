@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ScissorsIcon } from 'lucide-react';
 import { BRAND_NAME, BRAND_TAGLINE } from '../lib/bookingConstants';
 
 export function Footer() {
@@ -9,7 +8,8 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 sm:gap-6">
           <div className="col-span-2 sm:col-span-1">
             <div className="mb-3 flex items-center gap-2.5">
-              <ScissorsIcon aria-hidden="true" className="h-7 w-7 text-amber-400" />
+              <img src="/tevor-logo.png" alt="" width={40} height={40}
+                className="h-9 w-9 shrink-0 rounded-full object-contain sm:h-10 sm:w-10" />
               <span className="text-lg font-bold text-white">{BRAND_NAME}</span>
             </div>
             <p className="text-stone-500 text-sm">{BRAND_TAGLINE}</p>
