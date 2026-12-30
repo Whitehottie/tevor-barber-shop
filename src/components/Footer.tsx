@@ -19,6 +19,11 @@ export function Footer() {
             <h3 className="mb-3 font-semibold text-white">For clients</h3>
             <ul className="space-y-2 text-sm text-stone-400">
               <li>
+                <Link to="/signin" className="transition hover:text-amber-400">
+                  Client sign in
+                </Link>
+              </li>
+              <li>
                 <Link to="/signup" className="transition hover:text-amber-400">
                   Book appointment
                 </Link>
@@ -41,7 +46,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-stone-400">
               <li>
                 <Link to="/signin" className="transition hover:text-amber-400">
-                  Staff sign in
+                  Barber sign in
                 </Link>
               </li>
               <li>

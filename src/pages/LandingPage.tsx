@@ -105,7 +105,7 @@ export function LandingPage() {
             </h1>
             <p className="mt-4 max-w-lg leading-7 text-stone-300">
               {BRAND_NAME} makes it easy to pick your barber, book a {mainService.name},
-              and reserve your chair—any time, from any device.
+              and reserve your chair - any time, from any device.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <Link
@@ -148,7 +148,7 @@ export function LandingPage() {
               {
                 icon: CalendarIcon,
                 title: 'Live availability',
-                text: 'See open 30-minute slots instantly—no double bookings.'
+                text: 'See open 30-minute slots instantly - no double bookings.'
               },
               {
                 icon: BellIcon,
@@ -163,7 +163,7 @@ export function LandingPage() {
               {
                 icon: ClockIcon,
                 title: 'Book 24/7',
-                text: 'Reserve your spot anytime—no waiting on hold.'
+                text: 'Reserve your spot anytime - no waiting on hold.'
               }
             ].map((item) => (
               <article
