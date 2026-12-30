@@ -102,7 +102,11 @@ function AppointmentInformation({ appointment, onAction }: { appointment: Appoin
         </div>
         <dl className={fields}>
           <dt>Queue no.</dt>
-          <dd className="font-mono font-semibold tabular-nums tracking-wide">{formatQueueNumber(appointment.queueNumber)}</dd>
+          <dd>
+            <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-100 px-2.5 py-0.5 font-mono text-base font-bold tabular-nums tracking-wider text-amber-950">
+              {formatQueueNumber(appointment.queueNumber)}
+            </span>
+          </dd>
           <dt>Date &amp; time</dt>
           <dd><time dateTime={date}>{bookingDate(date)}</time> · {bookingTime(time)}</dd>
           <dt>Service</dt>
