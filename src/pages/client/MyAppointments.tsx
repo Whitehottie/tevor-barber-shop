@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, Clock, Eye, MessageSquare, Star, UserRound } from 'lucide-react';
+import { CalendarDays, Clock, Eye, MessageSquare, Star, Trash2, UserRound } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { useApp } from '../../data/store';
 import { canClientCancel, formatQueueNumber, isArchivedAppointment } from '../../lib/appointmentStatus';
@@ -20,11 +20,12 @@ function compareBookings(a: ClientBooking, b: ClientBooking) {
 }
 
 function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dialog: OpenDialog) => void }) {
-  const { cancelAppointment } = useApp();
+  const { cancelAppointment, removeAppointmentsFromHistory } = useApp();
   const { confirmAction } = useFeedback();
   const { appointment, service, barber, feedback } = booking;
   const { id, date, status, time, queueNumber } = appointment;
   const day = new Date(`${date}T12:00:00`);
+  const archived = isArchivedAppointment(status);
   const canRate = status === 'completed' && !feedback;
   const hasQueue = queueNumber != null && Number.isInteger(queueNumber) && queueNumber > 0;
 
@@ -97,13 +98,32 @@ function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dial
             {feedback.rating}/5
           </span>
         )}
+        {archived && (
+          <button
+            type="button"
+            aria-label="Remove from history"
+            title="Remove from history"
+            className="visit-btn-remove border-red-200 text-red-600 hover:bg-red-50"
+            onClick={() => confirmAction({
+              title: 'Remove from history?',
+              message: `Remove your ${service?.name || 'appointment'} on ${bookingDate(date)} at ${bookingTime(time)} from your history? The barber and shop owner can still view the record.`,
+              cancelLabel: 'Keep',
+              label: 'Remove',
+              action: () => removeAppointmentsFromHistory([id]),
+              success: 'Removed from your history.'
+            })}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </li>
   );
 }
 
 export function MyAppointments() {
-  const { currentUser, appointments, services, barbers, appointmentFeedback } = useApp();
+  const { currentUser, appointments, services, barbers, appointmentFeedback, removeAppointmentsFromHistory } = useApp();
+  const { confirmAction } = useFeedback();
   const [filter, setFilter] = useState<Filter>('Active');
   const [historyStatus, setHistoryStatus] = useState('');
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
@@ -163,6 +183,33 @@ export function MyAppointments() {
           </select>
         )}
       </div>
+      {filter === 'History' && visibleBookings.length > 0 && (
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2 sm:px-4">
+          <span className="text-xs font-medium text-slate-500">
+            {visibleBookings.length} {filteringHistory ? historyStatus : 'past'}{' '}
+            {visibleBookings.length === 1 ? 'record' : 'records'}
+          </span>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+            onClick={() => {
+              const ids = visibleBookings.map(item => item.appointment.id);
+              const label = `${ids.length} ${ids.length === 1 ? 'appointment' : 'appointments'}`;
+              confirmAction({
+                title: filteringHistory ? `Clear ${historyStatus} history?` : 'Clear appointment history?',
+                message: `Remove ${label} from your history? The barber and shop owner can still view the records.`,
+                cancelLabel: 'Keep history',
+                label: 'Clear history',
+                action: () => removeAppointmentsFromHistory(ids),
+                success: `Removed ${label} from your history.`
+              });
+            }}
+          >
+            <Trash2 size={13} aria-hidden="true" />
+            {filteringHistory ? `Clear ${historyStatus}` : 'Clear history'}
+          </button>
+        </div>
+      )}
       {visibleBookings.length ? (
         <ul className="divide-y divide-slate-200">
           {visibleBookings.map(booking => (

@@ -192,6 +192,11 @@ body:has(.client-appointment-dialog[open]) { overflow: hidden; }
   white-space: nowrap;
   transition: background-color 150ms, border-color 150ms;
 }
+.visit-actions .visit-btn-remove {
+  flex: 0 0 auto;
+  width: 2.125rem;
+  padding-inline: 0;
+}
 
 @container (max-width: 52rem) {
   .client-visit {
@@ -256,6 +261,11 @@ body:has(.client-appointment-dialog[open]) { overflow: hidden; }
   .visit-actions > * {
     flex: 1 1 0%;
     min-width: 0;
+  }
+  .visit-actions .visit-btn-remove {
+    flex: 0 0 auto;
+    width: 2.25rem;
+    padding-inline: 0;
   }
   .visit-actions button {
     min-height: 2.25rem;
