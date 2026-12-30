@@ -35,7 +35,7 @@ const adminGroups = [
 
 const barberGroups = [
   { title: 'Workspace', links: [
-    { path: 'dashboard', label: 'Schedule', icon: Calendar },
+    { path: 'dashboard', label: 'Dashboard', icon: Calendar },
     { path: 'appointments', label: 'Appointments', icon: ClipboardList },
     { path: 'schedule', label: 'Availability', icon: CalendarCheck },
     { path: 'client-records', label: 'My Client Records', icon: ClipboardList }
