@@ -8,15 +8,18 @@ export const activeStatuses = [
 ] as const;
 
 export const appointmentFilters = [
-  { id: 'active', label: 'Active', matches: isActiveAppointment },
-  ...activeStatuses
-] as const;
-
-export const historyFilters = [
+  { id: 'all', label: 'All', matches: () => true },
+  ...activeStatuses,
   { id: 'completed', label: 'Completed', matches: (status: AppointmentStatus) => status === 'completed' },
   { id: 'cancelled', label: 'Cancelled', matches: (status: AppointmentStatus) => status === 'cancelled' }
 ] as const;
 
+// The schedule's "View all" shortcut is limited to active appointments.
+const scheduleGroups = [
+  ...appointmentFilters,
+  { id: 'active', label: 'Active', matches: isActiveAppointment }
+] as const;
+
 export function getScheduleStatus(id: unknown) {
-  return appointmentFilters.find(group => group.id === id) ?? historyFilters.find(group => group.id === id);
+  return scheduleGroups.find(group => group.id === id);
 }

@@ -1,20 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
-import { ArrowUpRight, Trash2 } from 'lucide-react';
+import { Link, Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
+import { Eye, Trash2 } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { BookingMenu } from '../../components/BookingMenu';
 import { useApp } from '../../data/store';
 import type { ScheduleContext } from './BarberScheduleLayout';
-import { getAppointmentStatusBadgeClass, getAppointmentStatusLabel } from '../../lib/appointmentStatus';
+import { getAppointmentStatusBadgeClass, getAppointmentStatusLabel, isArchivedAppointment } from '../../lib/appointmentStatus';
 import { formatDisplayDate, inputValueToTimeLabel, parseTimeLabel } from '../../lib/bookingConstants';
-import { appointmentFilters, getScheduleStatus, historyFilters } from './scheduleStatus';
+import { appointmentFilters, getScheduleStatus } from './scheduleStatus';
 import { AppointmentDetailsDialog } from './AppointmentDetailsDialog';
 
 function displayTime(time: string) {
   return /^\d{1,2}:\d{2}(?::\d{2})?$/.test(time) ? inputValueToTimeLabel(time) : time;
 }
-
-const rowClass = 'group flex w-full flex-wrap items-center justify-between gap-3 rounded-lg p-2 text-left hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500';
 
 export function ScheduleStatusPage() {
   const { status } = useParams();
@@ -25,48 +23,45 @@ export function ScheduleStatusPage() {
   const { shopAppointments } = useOutletContext<ScheduleContext>();
   const group = getScheduleStatus(status);
   useEffect(() => { setDetailsId(null); }, [locationKey]);
-  if (!group) return <Navigate to="/provider/appointments/active" replace />;
+  if (status === 'upcoming') return <Navigate to="/provider/appointments/active" replace />;
+  if (!group) return <Navigate to="/provider/appointments/pending" replace />;
 
-  const history = historyFilters.some(filter => filter.id === group.id);
-  const filters = history ? historyFilters : appointmentFilters;
-  const order = history ? -1 : 1;
+  const order = group.id === 'all' || group.id === 'completed' || group.id === 'cancelled' ? -1 : 1;
   const rows = shopAppointments
     .filter(appointment => group.matches(appointment.status))
     .sort((a, b) => order * (
       a.date.localeCompare(b.date) ||
       (parseTimeLabel(displayTime(a.time)) ?? 0) - (parseTimeLabel(displayTime(b.time)) ?? 0)
     ));
-  const completedDetails = rows.find(appointment => appointment.id === detailsId && appointment.status === 'completed');
+  const selected = rows.find(appointment => appointment.id === detailsId);
 
   return (
     <section className="admin-panel text-slate-900" aria-label={`${group.label} appointments list`}>
-      {completedDetails && <AppointmentDetailsDialog appointment={completedDetails} close={() => setDetailsId(null)} />}
-      <div className="user-nav">
-        <nav aria-label={history ? 'Appointment history' : 'Active appointments'}>
-          {filters.map(item => (
-            <NavLink key={item.id} to={`/provider/appointments/${item.id}`}>{item.label}</NavLink>
+      {selected && <AppointmentDetailsDialog appointment={selected} close={() => setDetailsId(null)} />}
+      <div className="user-nav barber-appointment-tabs">
+        <nav aria-label="Appointment status">
+          {appointmentFilters.map(item => (
+            <Link key={item.id} to={`/provider/appointments/${item.id}`}
+              aria-current={group.id === item.id ? 'page' : undefined}>{item.label}</Link>
           ))}
         </nav>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm text-slate-600">
-        <span>{rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}</span>
-        <Link className="font-medium text-amber-800 hover:underline"
-          to={history ? '/provider/appointments/active' : '/provider/appointments/completed'}>
-          {history ? 'View active' : 'View history'}
-        </Link>
-      </div>
+      <p className="border-b border-slate-200 px-4 py-3 text-sm text-slate-600">
+        {rows.length} {group.id === 'active' && 'active '}{rows.length === 1 ? 'appointment' : 'appointments'}
+      </p>
       {rows.length === 0 ? (
         <p className="p-6 text-center text-sm text-slate-600" role="status">
-          {loading ? 'Loading appointments…' : `No ${group.label.toLowerCase()} appointments.`}
+          {loading ? 'Loading appointments…' :
+            group.id === 'all' ? 'No appointments yet.' : `No ${group.label.toLowerCase()} appointments.`}
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 px-4">
           {rows.map(appointment => {
             const client = users.find(user => user.id === appointment.ownerId)?.name || 'Client';
             const service = services.find(item => item.id === appointment.serviceId)?.name || 'Service unavailable';
-            const row = (
-              <>
-                <span className="min-w-0 [overflow-wrap:anywhere]">
+            return (
+              <li key={appointment.id} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-4 sm:py-5">
+                <span className="col-span-2 min-w-0 [overflow-wrap:anywhere] sm:col-span-1 sm:pl-2">
                   <strong className="block">{client}</strong>
                   <span className="block text-sm text-slate-700">{service}</span>
                   <span className="mt-1 block text-xs text-slate-600">
@@ -74,44 +69,32 @@ export function ScheduleStatusPage() {
                     {' · '}{displayTime(appointment.time)}
                   </span>
                 </span>
-                <span className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className={`rounded-full px-2 py-1 font-medium ${getAppointmentStatusBadgeClass(appointment.status)}`}>
-                    {getAppointmentStatusLabel(appointment.status)}
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-amber-800 group-hover:underline">
-                    View Details <ArrowUpRight size={14} aria-hidden="true" />
-                  </span>
+                <span className={`justify-self-start rounded-full px-2 py-1 text-center text-xs font-medium sm:justify-self-center ${getAppointmentStatusBadgeClass(appointment.status)}`}>
+                  {getAppointmentStatusLabel(appointment.status)}
                 </span>
-              </>
-            );
-            return (
-              <li key={appointment.id} className="flex items-center gap-2 py-3">
-                {appointment.status === 'completed' ? (
-                  <button type="button" className={rowClass} aria-haspopup="dialog"
+                <div className="grid grid-flow-col items-center justify-self-end gap-2 sm:grid-cols-[auto_2.625rem]">
+                  <button type="button" aria-haspopup="dialog" aria-label={`View Details for ${client}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-semibold text-amber-800 after:absolute after:inset-0 hover:underline"
                     onClick={() => setDetailsId(appointment.id)}>
-                    {row}
+                    <Eye size={15} aria-hidden="true" /> View Details
                   </button>
-                ) : (
-                  <Link to={`/provider/appointment/${appointment.id}`} state={{ scheduleStatus: group.id }} className={rowClass}>
-                    {row}
-                  </Link>
-                )}
-                {history && (
-                  <BookingMenu client={client}>{closeMenu => (
-                    <button type="button" className="booking-delete" onClick={() => {
-                      closeMenu();
-                      confirmAction({
-                        title: 'Delete appointment?',
-                        message: `This will permanently delete the appointment for ${client} on ${formatDisplayDate(appointment.date)} at ${displayTime(appointment.time)}.`,
-                        label: 'Delete appointment',
-                        success: 'Appointment deleted.',
-                        action: () => deleteAppointments([appointment.id])
-                      });
-                    }}>
-                      <Trash2 aria-hidden="true" />Delete
-                    </button>
-                  )}</BookingMenu>
-                )}
+                  {isArchivedAppointment(appointment.status) && (
+                    <BookingMenu client={client}>{closeMenu => (
+                      <button type="button" className="booking-delete" onClick={() => {
+                        closeMenu();
+                        confirmAction({
+                          title: 'Delete appointment?',
+                          message: `This will permanently delete the appointment for ${client} on ${formatDisplayDate(appointment.date)} at ${displayTime(appointment.time)}.`,
+                          label: 'Delete appointment',
+                          success: 'Appointment deleted.',
+                          action: () => deleteAppointments([appointment.id])
+                        });
+                      }}>
+                        <Trash2 aria-hidden="true" />Delete
+                      </button>
+                    )}</BookingMenu>
+                  )}
+                </div>
               </li>
             );
           })}

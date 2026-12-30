@@ -30,7 +30,7 @@ export function AppointmentDetailsDialog({ appointment, close }: { appointment: 
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      <AppointmentDetailsCard appointment={appointment} />
+      <AppointmentDetailsCard appointment={appointment} onAction={dismiss} />
     </dialog>
   );
 }

@@ -16,10 +16,9 @@ import { bookingDate, bookingTime } from '../admin/dashboardUtils';
 
 export function AppointmentDetail() {
   const { id } = useParams<{ id: string }>();
-  const { loading, appointmentFeedback } = useApp();
+  const { loading } = useApp();
   const { shopAppointments } = useOutletContext<ScheduleContext>();
   const appointment = shopAppointments.find(item => item.id === id);
-  const review = appointmentFeedback.find(item => item.appointmentId === id);
 
   if (!appointment) {
     return (
@@ -29,16 +28,22 @@ export function AppointmentDetail() {
     );
   }
 
-  return <div className="admin-panel">
-    <AppointmentDetailsCard appointment={appointment} />
+  return <div className="admin-panel"><AppointmentDetailsCard appointment={appointment} /></div>;
+}
+
+export function AppointmentDetailsCard({ appointment, onAction }: { appointment: Appointment; onAction?: () => void }) {
+  const { appointmentFeedback } = useApp();
+  const review = appointmentFeedback.find(item => item.appointmentId === appointment.id);
+  return <>
+    <AppointmentInformation appointment={appointment} onAction={onAction} />
     {review && <section className="border-t border-slate-200 p-4 sm:p-5">
       <h2>Client feedback <span className="ml-2 text-amber-800">★ {review.rating}/5</span></h2>
       {review.comment && <p className="mt-2 whitespace-pre-wrap break-words text-slate-700">{review.comment}</p>}
     </section>}
-  </div>;
+  </>;
 }
 
-export function AppointmentDetailsCard({ appointment }: { appointment: Appointment }) {
+function AppointmentInformation({ appointment, onAction }: { appointment: Appointment; onAction?: () => void }) {
   const { run, confirmAction } = useFeedback();
   const { users, services, updateAppointment, recordAppointmentCompletedToday } = useApp();
   const clientHeading = useId();
@@ -85,7 +90,10 @@ export function AppointmentDetailsCard({ appointment }: { appointment: Appointme
             </span>
             {action && (
               <button type="button" className="booking-primary min-h-9 px-3"
-                onClick={() => run(() => updateAppointment(appointment.id, { status: action.status }), action.message)}>
+                onClick={() => {
+                  onAction?.();
+                  void run(() => updateAppointment(appointment.id, { status: action.status }), action.message);
+                }}>
                 {action.label}
               </button>
             )}

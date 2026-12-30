@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, CalendarIcon, CircleX } from 'lucide-react';
+import { CalendarDays, CalendarIcon, CircleX, Eye } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { BookingMenu } from '../../components/BookingMenu';
 import { RescheduleDialog } from '../../components/RescheduleDialog';
@@ -10,6 +9,7 @@ import { canBarberCheckIn, needsBarberConfirmation } from '../../lib/appointment
 import { formatDisplayDate, parseTimeLabel } from '../../lib/bookingConstants';
 import { BookingCells } from '../admin/BookingCells';
 import { bookingDate, bookingTime } from '../admin/dashboardUtils';
+import { AppointmentDetailsDialog } from './AppointmentDetailsDialog';
 import '../admin/appointments.css';
 
 export function AppointmentSchedule({ appointments, barber, today }: {
@@ -20,7 +20,9 @@ export function AppointmentSchedule({ appointments, barber, today }: {
   const { users, services, loading, updateAppointment, cancelAppointment } = useApp();
   const { confirmAction, run } = useFeedback();
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const rescheduling = appointments.find(appointment => appointment.id === rescheduleId);
+  const selected = appointments.find(appointment => appointment.id === detailsId);
   const days = useMemo(() => {
     const byDate = new Map<string, Appointment[]>();
     for (const appointment of appointments) {
@@ -60,6 +62,7 @@ export function AppointmentSchedule({ appointments, barber, today }: {
     <section className="admin-panel appointment-schedule p-4" aria-labelledby="schedule-appointments-title">
       <h2 id="schedule-appointments-title" className="mb-3">Appointments</h2>
       {rescheduling && <RescheduleDialog booking={rescheduling} close={() => setRescheduleId(null)} />}
+      {selected && <AppointmentDetailsDialog appointment={selected} close={() => setDetailsId(null)} />}
       {days.length > 0 ? (
         <div className="booking-list">
           <table aria-labelledby="schedule-appointments-title">
@@ -108,9 +111,12 @@ export function AppointmentSchedule({ appointments, barber, today }: {
                           )}
                           <BookingMenu client={client}>{closeMenu => (
                             <>
-                              <Link to={`/provider/appointment/${id}`} onClick={closeMenu}>
-                                <ArrowUpRight aria-hidden="true" />View Details
-                              </Link>
+                              <button type="button" aria-haspopup="dialog" onClick={() => {
+                                closeMenu();
+                                setDetailsId(id);
+                              }}>
+                                <Eye aria-hidden="true" />View Details
+                              </button>
                               {(pending || canCheckIn) && (
                                 <>
                                   <button type="button" onClick={() => {
