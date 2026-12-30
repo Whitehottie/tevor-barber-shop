@@ -1,6 +1,11 @@
 import type { Appointment, AppointmentStatus } from '../data/types';
 import { getLocalDateString } from './bookingConstants';
 
+// A short, readable reference for matching a receipt to the barber's schedule.
+export function bookingReference(id: string): string {
+  return id.replace(/-/g, '').slice(-12).toUpperCase().replace(/(.{4})(?=.)/g, '$1-');
+}
+
 export function getAppointmentCompletionDate(appointment: Appointment): string | undefined {
   if (appointment.status !== 'completed') return undefined;
   return appointment.completedAt ? getLocalDateString(new Date(appointment.completedAt)) : appointment.date;

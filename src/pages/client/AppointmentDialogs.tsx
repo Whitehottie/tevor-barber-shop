@@ -26,7 +26,8 @@ export function BookingStatus({ status }: { status: Appointment['status'] }) {
 
 type DialogProps = { booking: ClientBooking; close: () => void };
 
-function AppointmentDialog({ title, close, busy, children }: {
+export function AppointmentDialog({ title, close, busy, children, header }: {
+  header?: ReactNode;
   title: string;
   close: () => void;
   busy?: boolean;
@@ -41,18 +42,20 @@ function AppointmentDialog({ title, close, busy, children }: {
   }, []);
 
   return (
-    <dialog ref={ref} aria-labelledby="client-dialog-heading"
+    <dialog ref={ref} aria-label={header ? title : undefined} aria-labelledby={header ? undefined : "client-dialog-heading"}
       className="client-appointment-dialog m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-0 text-sm text-slate-950 shadow-2xl backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm"
       onCancel={event => { event.preventDefault(); if (!busy) close(); }}
       onClick={event => { if (!busy && event.target === event.currentTarget) close(); }}>
       <div className="[overflow-wrap:anywhere]">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white py-2 pl-5 pr-3 sm:pl-6">
-          <h2 id="client-dialog-heading">{title}</h2>
-          <button type="button" aria-label="Close" disabled={busy} onClick={close}
-            className="grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
-            <X size={20} aria-hidden="true" />
-          </button>
-        </div>
+        {header ?? (
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white py-2 pl-5 pr-3 sm:pl-6">
+            <h2 id="client-dialog-heading">{title}</h2>
+            <button type="button" aria-label="Close" disabled={busy} onClick={close}
+              className="grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {children}
       </div>
     </dialog>

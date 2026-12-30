@@ -7,6 +7,7 @@ import { useApp } from '../../data/store';
 import type { Appointment } from '../../data/types';
 import { getLocalDateString } from '../../lib/bookingConstants';
 import {
+  bookingReference,
   canBarberCheckIn,
   getAppointmentStatusBadgeClass,
   getAppointmentStatusLabel,
@@ -100,6 +101,8 @@ function AppointmentInformation({ appointment, onAction }: { appointment: Appoin
           </div>
         </div>
         <dl className={fields}>
+          <dt>Booking ref.</dt>
+          <dd className="font-mono tracking-wide">{bookingReference(appointment.id)}</dd>
           <dt>Date &amp; time</dt>
           <dd><time dateTime={date}>{bookingDate(date)}</time> · {bookingTime(time)}</dd>
           <dt>Service</dt>

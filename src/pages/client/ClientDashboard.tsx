@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useApp } from '../../data/store';
 import { compareAppointmentsByDateTime, isActiveAppointment } from '../../lib/appointmentStatus';
 import { ArrowRight, Calendar, CalendarPlus, Clock, Scissors } from 'lucide-react';
+import { ReceiptButton } from './BookingReceipt';
 
 export function ClientDashboard() {
   const { currentUser, appointments, services, barbers } = useApp();
@@ -66,12 +67,12 @@ export function ClientDashboard() {
         </div>
         <div className="p-4 sm:p-5">
           {nextDate ? (
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <time dateTime={next.date} className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-amber-100 font-bold text-amber-900">
                 <span className="text-xs uppercase">{nextDate.toLocaleDateString('en-US', { month: 'short' })}</span>
                 <span className="text-xl leading-none">{nextDate.getDate()}</span>
               </time>
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 flex-1 basis-40 space-y-1">
                 <h3 className="font-semibold">{service?.name || 'Appointment'}</h3>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
                   {barber && <p>with {barber.name}</p>}
@@ -80,6 +81,7 @@ export function ClientDashboard() {
                   </span>
                 </div>
               </div>
+              <ReceiptButton key={next.id} id={next.id} />
             </div>
           ) : (
             <div className="py-8 text-center text-gray-500">

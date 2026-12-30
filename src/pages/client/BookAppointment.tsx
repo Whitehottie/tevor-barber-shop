@@ -1,6 +1,7 @@
 import { useFeedback } from '../../components/ActionFeedback';
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { BookingReceipt } from './BookingReceipt';
 import { motion } from 'framer-motion';
 import { useApp } from '../../data/store';
 import { useBookingSlots } from '../../lib/useBookingSlots';
@@ -28,6 +29,16 @@ const fieldClass = 'block min-h-11 w-full min-w-0 rounded-lg border border-slate
 const optionClass = 'rounded-lg border bg-white transition-colors aria-pressed:border-amber-500 aria-pressed:bg-amber-50';
 
 export function BookAppointment() {
+  const [receiptId, setReceiptId] = useState<string | null>(null);
+  return (
+    <>
+      <BookingForm onBooked={setReceiptId} />
+      {receiptId && <BookingReceipt id={receiptId} close={() => setReceiptId(null)} />}
+    </>
+  );
+}
+
+function BookingForm({ onBooked }: { onBooked: (id: string) => void }) {
   const {
     currentUser,
     services,
@@ -37,9 +48,8 @@ export function BookAppointment() {
     stream,
     appointments
   } = useApp();
-  const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
-  const { success, error } = useFeedback();
+  const { error } = useFeedback();
   const [step, setStep] = useState(1);
   const [selectedService, setSelectedService] = useState('');
   const [selectedDate, setSelectedDate] = useState('');
@@ -113,7 +123,7 @@ export function BookAppointment() {
   const bookingHint = getBookingHint();
   const canContinue = !bookingHint && (step !== 2 || dateInRange) && (step < 3 || timeAvailable);
   // The empty states already explain why no option can be selected.
-  // The appointment refresh can mark our own slot as taken before navigation.
+  // The appointment refresh can mark our own slot as taken before the receipt opens.
   const showHint = !submitting && bookingHint && (
     (step === 1 && activeServices.length > 0) ||
     (step === 2 && barbersForSelectedDate.length > 0) ||
@@ -130,7 +140,7 @@ export function BookAppointment() {
     if (!currentUser || submitting || hasActiveAppointment || !canContinue) return;
     setSubmitting(true);
     try {
-      await addAppointment({
+      const saved = await addAppointment({
         ownerId: currentUser.id,
         serviceId: selectedService,
         barberId: selectedBarber,
@@ -139,15 +149,22 @@ export function BookAppointment() {
         status: 'pending',
         notes
       });
-      success('Appointment request submitted.');
-      navigate('/client/appointments');
+      onBooked(saved.id);
+      setStep(1);
+      setSelectedService('');
+      setSelectedBarber('');
+      setSelectedDate('');
+      setSelectedTime('');
+      setBarberSearch('');
+      setNotes('');
     } catch (err) {
-      setSubmitting(false);
       stream.invalidate('slots', selectedBarber);
       stream.invalidate('appointments');
       error(
         err instanceof Error ? err.message : 'Booking failed. Please try again.'
       );
+    } finally {
+      setSubmitting(false);
     }
   };
 

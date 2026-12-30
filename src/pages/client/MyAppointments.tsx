@@ -7,6 +7,7 @@ import { canClientCancel, isArchivedAppointment } from '../../lib/appointmentSta
 import { parseTimeLabel } from '../../lib/bookingConstants';
 import { bookingDate, bookingTime } from '../admin/dashboardUtils';
 import { BookingStatus, DetailsDialog, FeedbackDialog, type ClientBooking } from './AppointmentDialogs';
+import { ReceiptButton } from './BookingReceipt';
 import './myAppointments.css';
 
 const filters = ['Active', 'History'] as const;
@@ -48,7 +49,10 @@ function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dial
         </span>
         {service && <span className="text-slate-600">{service.duration} min</span>}
       </div>
-      <div className="visit-status"><BookingStatus status={status} /></div>
+      <div className="visit-status flex flex-col items-start">
+        <BookingStatus status={status} />
+        {status !== 'cancelled' && <ReceiptButton id={id} />}
+      </div>
       <div className="visit-actions">
         <button type="button" aria-haspopup="dialog" onClick={() => open({ id, kind: 'details' })}
           className="border-slate-300 text-slate-800 hover:bg-slate-50">
