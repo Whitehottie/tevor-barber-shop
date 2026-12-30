@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useFeedback } from './ActionFeedback';
 import {
   Bell, BellRing, CalendarCheck, CalendarPlus, CalendarX, Check, CheckCheck, ChevronLeft,
-  ChevronRight, Clock, Scissors, Star, UserPlus, X
+  ChevronRight, Clock, Scissors, Star, Trash2, UserPlus, X
 } from 'lucide-react';
 import type { UserRole } from '../data/types';
 import { bookingDate } from '../pages/admin/dashboardUtils';
@@ -42,7 +43,8 @@ type Props = { userId: string; role: UserRole; pending: number; bookingsPath: st
 
 export function Notifications({ userId, role, pending, bookingsPath }: Props) {
   const [filter, setFilter] = useState<InboxFilter>('all');
-  const { inbox, page, setPage, load, failed, markRead, saving, saveError } =
+  const { confirmAction } = useFeedback();
+  const { inbox, page, setPage, load, failed, markRead, deleteNotification, saving, saveError } =
     useNotifications(userId, filter);
   const filters: readonly (readonly [InboxFilter, string])[] = role === 'client'
     ? [['all', 'All notifications'], ['appointments', 'Appointments'], ['unread', 'Unread']]
@@ -88,6 +90,17 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
     if (!item.read_at) void markRead(item.id);
     if (menu.current) menu.current.open = false;
     if (expanded) closeHistory();
+  }
+
+  function confirmDelete(item: InboxItem) {
+    confirmAction({
+      title: 'Delete notification?',
+      message: `This will permanently delete "${item.title}" from your notifications.`,
+      cancelLabel: 'Cancel',
+      label: 'Delete',
+      action: () => deleteNotification(item.id),
+      success: 'Notification deleted.'
+    });
   }
 
   function content(history: boolean) {
@@ -159,6 +172,9 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
                   {!item.read_at && <button type="button" disabled={saving} className="inbox-icon"
                     aria-label={'Mark as read: ' + item.title} title="Mark as read"
                     onClick={() => void markRead(item.id)}><Check aria-hidden="true" /></button>}
+                  <button type="button" disabled={saving} className="inbox-icon inbox-delete-icon"
+                    aria-label={'Delete notification: ' + item.title} title="Delete notification"
+                    onClick={() => confirmDelete(item)}><Trash2 aria-hidden="true" /></button>
                 </li>
               );
             })}

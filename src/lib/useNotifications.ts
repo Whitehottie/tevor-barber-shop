@@ -94,5 +94,17 @@ export function useNotifications(userId: string, filter: InboxFilter) {
     else stream.invalidate('notifications');
   }
 
-  return { inbox, page, setPage, load, failed, markRead, saving, saveError };
+  async function deleteNotification(id: string) {
+    setSaving(true);
+    try {
+      const { error } = await supabase.from('notifications').delete()
+        .eq('recipient_id', userId).eq('id', id);
+      if (error) throw new Error('Could not delete notification. Please try again.');
+      stream.invalidate('notifications');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return { inbox, page, setPage, load, failed, markRead, deleteNotification, saving, saveError };
 }

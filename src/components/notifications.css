@@ -97,6 +97,7 @@
 .inbox-link, .inbox-paging { border-top: 1px solid #e2e8f0; min-height: 2.875rem; justify-content: center; }
 .inbox-icon { width: 2.125rem; flex: none; border-radius: 0.5rem; color: #475569; }
 .inbox-icon:hover { background: #ffedbb; color: #814000; }
+.inbox-delete-icon:hover { background: #fef2f2; color: #b91c1c; }
 .inbox-history .inbox-items {
   flex: 1;
   min-height: 0;

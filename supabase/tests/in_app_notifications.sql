@@ -1,4 +1,4 @@
--- Run as postgres in a test project after in_app_notifications.sql.
+-- Run as postgres in a test project after the notification migrations.
 begin;
 do $$
 declare
@@ -60,21 +60,30 @@ begin
   assert (select count(*) = 2 from public.notifications where target_id = roster and kind = 'walk_in' and recipient_id = manager);
   assert not has_table_privilege('anon', 'public.notifications', 'select');
   assert not has_table_privilege('authenticated', 'public.notifications', 'insert');
+  assert has_table_privilege('authenticated', 'public.notifications', 'delete');
   assert not has_column_privilege('authenticated', 'public.notifications', 'message', 'update');
   update public.notifications set created_at = now() - interval '31 days' where recipient_id = customer and kind = 'confirmed';
   perform set_config('request.jwt.claim.sub', customer::text, true);
 end $$;
 set local role authenticated;
 do $$
+declare
+  affected integer;
 begin
   assert not exists(select from public.notifications where recipient_id <> auth.uid() or kind = 'confirmed');
   update public.notifications set read_at = now() where kind = 'completed';
   assert (select count(*) = 1 from public.notifications where read_at is not null);
   update public.notifications set read_at = now() where read_at is null;
   assert not exists(select from public.notifications where read_at is null);
+  delete from public.notifications where recipient_id <> auth.uid();
+  get diagnostics affected = row_count;
+  assert affected = 0;
+  delete from public.notifications where recipient_id = auth.uid() and kind = 'completed';
+  assert not exists(select from public.notifications where recipient_id = auth.uid() and kind = 'completed');
 end $$;
 reset role;
 do $$ begin
+  assert exists(select from public.notifications where recipient_id <> auth.uid());
   assert not exists(select from public.notifications where recipient_id <> auth.uid() and read_at = now());
 end $$;
 rollback;
