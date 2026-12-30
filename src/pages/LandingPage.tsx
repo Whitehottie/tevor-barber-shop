@@ -1,90 +1,149 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { BRAND_NAME, DEFAULT_LANDING_SERVICE } from '../lib/bookingConstants';
 import { StarRating } from '../components/StarRating';
-import { computeFeedbackStats } from '../lib/feedback';
-import * as api from '../data/supabaseApi';
+import { useApp } from '../data/store';
 import type { AppointmentFeedback } from '../data/types';
 import {
-  ScissorsIcon,
-  CalendarIcon,
   BellIcon,
+  CalendarIcon,
   ClockIcon,
-  CheckCircleIcon,
-  UsersIcon,
+  ScissorsIcon,
   ShieldIcon,
-  SparklesIcon,
+  StarIcon,
+  XIcon,
   UserIcon,
-  StarIcon
+  UsersIcon
 } from 'lucide-react';
+
+const LOCAL_RATING_PREVIEW: AppointmentFeedback = {
+  id: 'local-rating-preview',
+  clientName: 'Roilan Jay Ocon',
+  barberName: 'Tevor D. Shop',
+  rating: 5,
+  comment: 'Very nice!',
+  createdAt: ''
+};
+
+function SectionHeading({
+  eyebrow,
+  title,
+  className = 'mb-8'
+}: {
+  eyebrow: string;
+  title: string;
+  className?: string;
+}) {
+  return (
+    <div className={`text-center ${className}`}>
+      <p className="text-sm font-semibold uppercase tracking-wider text-amber-400">
+        {eyebrow}
+      </p>
+      <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+        {title}
+      </h2>
+    </div>
+  );
+}
 
 export function LandingPage() {
   const mainService = DEFAULT_LANDING_SERVICE;
-  const [feedbacks, setFeedbacks] = useState<AppointmentFeedback[]>([]);
+  const { isConfigured, appointmentFeedback } = useApp();
+  const feedbacks = [...appointmentFeedback].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
+  const [selectedId, setSelectedFeedback] = useState<string | null>(null);
+  const selectedFeedback = feedbacks.find(row => row.id === selectedId)
+    ?? (!isConfigured && selectedId === LOCAL_RATING_PREVIEW.id ? LOCAL_RATING_PREVIEW : null);
+  const feedbackDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    void api.fetchAppointmentFeedback().then(setFeedbacks).catch(() => setFeedbacks([]));
-  }, []);
+    const dialog = feedbackDialogRef.current;
+    if (!dialog) return;
 
-  const stats = useMemo(() => computeFeedbackStats(feedbacks), [feedbacks]);
-  const featured = feedbacks.filter((f) => f.comment).slice(0, 3);
+    if (selectedFeedback && !dialog.open) {
+      dialog.showModal();
+    } else if (!selectedFeedback && dialog.open) {
+      dialog.close();
+    }
+  }, [selectedFeedback]);
+
+  const showLocalRatingPreview =
+    import.meta.env.DEV && !isConfigured && feedbacks.length === 0;
+  const displayedFeedbacks = showLocalRatingPreview
+    ? [LOCAL_RATING_PREVIEW]
+    : feedbacks;
 
   return (
-    <div className="min-h-screen bg-stone-950 text-stone-100">
-      <section className="relative overflow-hidden border-b border-stone-800">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-900/30 via-stone-950 to-stone-950" />
-        <div className="absolute top-20 right-10 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 md:py-32">
-          <div className="max-w-3xl">
-            <img
-              src="/tevor-logo.png"
-              alt="Tevor's BarberShop"
-              className="h-28 w-28 sm:h-32 sm:w-32 rounded-full object-cover border-2 border-amber-500/40 shadow-lg shadow-amber-900/30 mb-8"
-            />
-            <p className="text-amber-400/90 text-sm font-semibold tracking-wide mb-2">
-              Tevor&apos;s BarberShop
-            </p>
-            <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-full px-4 py-1.5 text-amber-400 text-sm font-medium mb-8">
-              <ScissorsIcon className="h-4 w-4" />
+    <main className="min-h-screen bg-stone-950 text-stone-100">
+      <section id="home" className="relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[radial-gradient(ellipse_at_68%_45%,rgba(180,83,9,0.18),transparent_48%)]"
+        />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 sm:py-14 md:grid-cols-2 md:gap-10 lg:min-h-[calc(100svh-4.125rem)] lg:px-8 lg:py-6">
+          <div className="max-w-xl">
+            <div className="mb-4 flex items-center gap-4">
+              <img
+                src="/tevor-logo.png"
+                alt=""
+                className="h-14 w-14 shrink-0 rounded-full object-cover sm:h-16 sm:w-16"
+              />
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-wider text-amber-400">
+                  {BRAND_NAME}
+                </p>
+                <p className="mt-1 text-sm text-stone-400">Sharp cuts. Easy booking.</p>
+              </div>
+            </div>
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-3 py-1.5 text-sm font-medium text-amber-300">
+              <ScissorsIcon aria-hidden="true" className="h-4 w-4" />
               Online booking · 30-minute slots
             </div>
-            <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-white mb-6">
+            <h1 className="text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
               Look sharp.
-              <br />
-              <span className="text-amber-400">Book in minutes.</span>
+              <span className="block text-amber-400">Book in minutes.</span>
             </h1>
-            <p className="text-xl text-stone-400 mb-10 leading-relaxed">
+            <p className="mt-4 max-w-lg leading-7 text-stone-300">
               {BRAND_NAME} makes it easy to pick your barber, book a {mainService.name},
               and reserve your chair—any time, from any device.
             </p>
-            <div className="flex flex-wrap gap-4">
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/signup"
-                className="bg-amber-500 text-stone-950 px-8 py-4 rounded-lg text-lg font-semibold hover:bg-amber-400 transition">
+                className="inline-flex min-h-12 items-center justify-center rounded-lg bg-amber-500 px-5 py-3 font-semibold text-stone-950 transition hover:bg-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300">
                 Book Your {mainService.name}
               </Link>
               <a
                 href="#services"
-                className="border border-stone-600 text-stone-200 px-8 py-4 rounded-lg text-lg font-semibold hover:border-amber-500/50 hover:text-amber-400 transition">
+                className="inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-600 px-5 py-3 font-semibold text-stone-100 transition hover:border-amber-500/60 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300">
                 View Service
               </a>
+            </div>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-xl md:max-w-none">
+            <div className="relative overflow-hidden rounded-xl bg-stone-900 shadow-xl shadow-black/30">
+              <img
+                src="https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1400&q=85"
+                alt="Barber tools arranged for a haircut"
+                className="aspect-[4/3] w-full object-cover lg:aspect-[16/10]"
+              />
+              <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-stone-950/85 px-3 py-1.5 text-sm text-amber-300 backdrop-blur-sm">
+                <ClockIcon aria-hidden="true" className="h-4 w-4" />
+                30 min
+              </span>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="features" className="py-20 bg-stone-900/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-14">
-            <p className="text-amber-400 font-semibold mb-2 uppercase tracking-wider text-sm">
-              Why book online
-            </p>
-            <h2 className="text-4xl font-bold text-white">
-              Built for the chair, not the phone tag
-            </h2>
-          </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <section id="features" className="bg-stone-900/50">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+          <SectionHeading
+            eyebrow="Why book online"
+            title="Built for the chair, not the phone tag"
+          />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 icon: CalendarIcon,
@@ -107,172 +166,238 @@ export function LandingPage() {
                 text: 'Reserve your spot anytime—no waiting on hold.'
               }
             ].map((item) => (
-              <div
+              <article
                 key={item.title}
-                className="bg-stone-900 border border-stone-800 rounded-2xl p-6 hover:border-amber-500/30 transition">
-                <item.icon className="h-8 w-8 text-amber-400 mb-4" />
-                <h3 className="text-lg font-bold text-white mb-2">{item.title}</h3>
-                <p className="text-stone-400 text-sm">{item.text}</p>
-              </div>
+                className="h-full min-h-40 rounded-xl bg-stone-900 p-5 transition hover:bg-stone-800">
+                <item.icon aria-hidden="true" className="mb-3 h-6 w-6 text-amber-400" />
+                <h3 className="font-semibold text-white">{item.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-stone-400">{item.text}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="services" className="py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <p className="text-amber-400 font-semibold mb-2 uppercase tracking-wider text-sm">
-              Our service
+      <section id="services" className="scroll-mt-20">
+        <div className="mx-auto max-w-7xl px-4 py-10 text-center sm:px-6 sm:py-12 lg:px-8">
+          <SectionHeading eyebrow="Our service" title="What we offer" className="mb-3" />
+          <p className="mx-auto max-w-xl leading-6 text-stone-400">
+            Start with our signature {mainService.name}. More services can be added by the shop anytime.
+          </p>
+          <div className="mx-auto mt-8 max-w-md rounded-xl bg-stone-900 p-6 text-center shadow-lg shadow-black/20">
+            <ScissorsIcon aria-hidden="true" className="mx-auto mb-3 h-9 w-9 text-amber-400" />
+            <h3 className="text-xl font-bold capitalize text-white">{mainService.name}</h3>
+            <p className="mt-2 text-sm text-stone-400">
+              {mainService.duration} minutes · professional cut &amp; style
             </p>
-            <h2 className="text-4xl font-bold text-white">What we offer</h2>
-            <p className="text-stone-400 mt-4 max-w-xl mx-auto">
-              Start with our signature {mainService.name}. More services can be added by the shop anytime.
-            </p>
-          </div>
-          <div className="max-w-md mx-auto">
-            <div className="bg-stone-900 border-2 border-amber-500/40 rounded-2xl p-8 text-center hover:border-amber-500 transition">
-              <ScissorsIcon className="h-12 w-12 text-amber-400 mx-auto mb-4" />
-              <h3 className="text-2xl font-bold text-white mb-2 capitalize">
-                {mainService.name}
-              </h3>
-              <p className="text-stone-400 text-sm mb-6">
-                {mainService.duration} minutes · professional cut &amp; style
-              </p>
-              <Link
-                to="/signup"
-                className="inline-block w-full bg-amber-500 text-stone-950 py-3 rounded-lg font-semibold hover:bg-amber-400 transition">
-                Book Now
-              </Link>
-            </div>
+            <Link
+              to="/signup"
+              className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-amber-500 px-5 py-2.5 font-semibold text-stone-950 transition hover:bg-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300">
+              Book Now
+            </Link>
           </div>
         </div>
       </section>
 
-      <section className="py-20 bg-stone-900/50 border-y border-stone-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-white">For everyone in the shop</h2>
-          </div>
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="bg-stone-900 border-l-4 border-amber-500 rounded-xl p-8">
-              <UsersIcon className="h-8 w-8 text-amber-400 mb-4" />
-              <h3 className="text-xl font-bold text-white mb-2">Clients</h3>
-              <p className="text-stone-400 text-sm">
-                Book appointments, track visits, and manage your schedule online.
-              </p>
-            </div>
-            <div className="bg-stone-900 border-l-4 border-stone-500 rounded-xl p-8">
-              <ScissorsIcon className="h-8 w-8 text-stone-300 mb-4" />
-              <h3 className="text-xl font-bold text-white mb-2">Barbers</h3>
-              <p className="text-stone-400 text-sm">
-                View your daily schedule, check in clients, and complete appointments.
-              </p>
-            </div>
-            <div className="bg-stone-900 border-l-4 border-amber-600 rounded-xl p-8">
-              <ShieldIcon className="h-8 w-8 text-amber-400 mb-4" />
-              <h3 className="text-xl font-bold text-white mb-2">Shop manager</h3>
-              <p className="text-stone-400 text-sm">
-                Manage staff, services, appointments, and shop reports.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-white">How it works</h2>
-          </div>
-          <div className="grid md:grid-cols-3 gap-10">
+      <section id="for-the-shop" className="bg-stone-900/50">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+          <SectionHeading eyebrow="For the shop" title="For everyone in the shop" />
+          <div className="grid gap-4 md:grid-cols-3">
             {[
-              { step: '1', title: 'Sign up', text: 'Create your free client account in seconds.' },
               {
-                step: '2',
+                icon: UsersIcon,
+                title: 'Clients',
+                text: 'Book appointments, track visits, and manage your schedule online.'
+              },
+              {
+                icon: ScissorsIcon,
+                title: 'Barbers',
+                text: 'View your daily schedule, check in clients, and complete appointments.'
+              },
+              {
+                icon: ShieldIcon,
+                title: 'Shop manager',
+                text: 'Manage staff, services, appointments, and shop reports.'
+              }
+            ].map((item) => (
+              <article
+                key={item.title}
+                className="h-full min-h-40 rounded-xl bg-stone-900 p-5">
+                <item.icon aria-hidden="true" className="mb-3 h-6 w-6 text-amber-400" />
+                <h3 className="font-semibold text-white">{item.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-stone-400">{item.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="scroll-mt-20">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+          <SectionHeading eyebrow="The process" title="How it works" />
+          <ol className="grid gap-8 text-center md:grid-cols-3 md:gap-6">
+            {[
+              { title: 'Sign up', text: 'Create your free client account in seconds.' },
+              {
                 title: 'Book',
                 text: `Pick ${mainService.name}, your barber, date, and 30-minute time slot.`
               },
               {
-                step: '3',
                 title: 'Show up',
                 text: 'Get a reminder and enjoy your appointment.'
               }
-            ].map((item) => (
-              <div key={item.step} className="text-center">
-                <div className="bg-amber-500 text-stone-950 rounded-full w-14 h-14 flex items-center justify-center text-xl font-bold mx-auto mb-4">
-                  {item.step}
-                </div>
-                <h3 className="text-xl font-bold text-white mb-2">{item.title}</h3>
-                <p className="text-stone-400">{item.text}</p>
-              </div>
+            ].map((item, index) => (
+              <li key={item.title} className="px-2">
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-500 font-semibold text-stone-950">
+                  {index + 1}
+                </span>
+                <h3 className="mt-3 font-semibold text-white">{item.title}</h3>
+                <p className="mx-auto mt-1 max-w-xs text-sm leading-6 text-stone-400">
+                  {item.text}
+                </p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      <section className="py-12 border-y border-stone-800 bg-stone-900/30">
-        <div className="max-w-3xl mx-auto px-4 text-center">
-          {stats.totalRatings > 0 ? (
-            <>
-              <p className="text-amber-400 text-sm font-semibold uppercase tracking-wider mb-2">
-                Rated by {stats.totalRatings} client{stats.totalRatings === 1 ? '' : 's'}
-              </p>
-              <p className="text-4xl font-bold text-white mb-2">
-                {stats.averageRating.toFixed(1)}
-              </p>
-              <div className="flex justify-center mb-4">
-                <StarRating value={stats.averageRating} size="lg" />
-              </div>
-              {featured[0]?.comment ? (
-                <>
-                  <p className="text-lg text-stone-300 italic">
-                    &ldquo;{featured[0].comment}&rdquo;
-                  </p>
-                  <p className="text-stone-500 text-sm mt-3">
-                    — {featured[0].clientName}
-                    {featured[0].barberName ? ` · ${featured[0].barberName}` : ''}
-                  </p>
-                </>
-              ) : (
-                <p className="text-stone-400 text-sm">
-                  Thank you to everyone who rated their visit.
-                </p>
-              )}
-            </>
+      <section id="reviews" aria-label="Client feedback" className="bg-stone-900/30">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+          <SectionHeading
+            eyebrow="Client feedback"
+            title="What clients say"
+            className="mb-6"
+          />
+
+          {displayedFeedbacks.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {displayedFeedbacks.map((feedback) => {
+                const comment = feedback.comment?.trim();
+                return (
+                  <button
+                    type="button"
+                    key={feedback.id}
+                    aria-haspopup="dialog"
+                    aria-label={`View feedback from ${feedback.clientName}`}
+                    onClick={() => setSelectedFeedback(feedback.id)}
+                    className="flex h-full flex-col rounded-xl bg-stone-900 p-5 text-left transition hover:bg-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400">
+                    <span className="flex w-full flex-wrap items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block break-words font-semibold text-white">
+                          {feedback.clientName}
+                        </span>
+                        {feedback.barberName && (
+                          <span className="mt-1 block text-sm text-stone-400">
+                            Barber: {feedback.barberName}
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="flex gap-0.5" aria-hidden="true">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <StarIcon
+                              key={star}
+                              className={`h-4 w-4 ${
+                                star <= Math.round(feedback.rating)
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-stone-600'
+                              }`}
+                            />
+                          ))}
+                        </span>
+                        <span className="text-sm font-medium text-stone-300">
+                          {feedback.rating}/5
+                        </span>
+                      </span>
+                    </span>
+                    <span className="mt-4 min-h-12 w-full flex-1 text-sm leading-6 text-stone-300">
+                      {comment ? `“${comment}”` : 'No written comment provided.'}
+                    </span>
+                    <span className="mt-4 text-sm font-semibold text-amber-400">
+                      View full feedback
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           ) : (
-            <>
-              <div className="flex justify-center gap-1 mb-4">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <StarIcon key={i} className="h-5 w-5 text-stone-600" />
+            <div className="mx-auto max-w-2xl rounded-xl border border-dashed border-stone-700 bg-stone-900/60 px-6 py-8 text-center">
+              <div className="flex justify-center gap-1" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <StarIcon key={star} className="h-5 w-5 text-stone-600" />
                 ))}
               </div>
-              <p className="text-lg text-stone-400">
+              <p className="mt-4 font-semibold text-white">No client feedback yet</p>
+              <p className="mt-2 text-sm text-stone-400">
                 Be the first to rate your visit after a completed appointment.
               </p>
-            </>
+            </div>
           )}
         </div>
-      </section>
-
-      <section className="py-20 bg-gradient-to-r from-amber-600 to-amber-500">
-        <div className="max-w-4xl mx-auto px-4 text-center">
-          <SparklesIcon className="h-10 w-10 text-stone-950/80 mx-auto mb-4" />
-          <h2 className="text-4xl font-bold text-stone-950 mb-4">
-            Ready for your next cut?
-          </h2>
-          <p className="text-stone-900/80 text-lg mb-8">
-            Join {BRAND_NAME} and book your chair today.
-          </p>
-          <Link
-            to="/signup"
-            className="inline-block bg-stone-950 text-amber-400 px-8 py-4 rounded-lg text-lg font-semibold hover:bg-stone-900 transition">
-            Get Started
-          </Link>
-        </div>
+        <dialog
+          ref={feedbackDialogRef}
+          aria-labelledby="feedback-dialog-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            setSelectedFeedback(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setSelectedFeedback(null);
+            }
+          }}
+          onClose={() => setSelectedFeedback(null)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedFeedback(null);
+            }
+          }}
+          className="m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-stone-700 bg-stone-900 p-0 text-stone-100 shadow-2xl backdrop:bg-stone-950/80">
+          {selectedFeedback && (
+            <div className="p-6 sm:p-8">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold uppercase tracking-wider text-amber-400">
+                    Client feedback
+                  </p>
+                  <h2
+                    id="feedback-dialog-title"
+                    className="mt-2 break-words text-2xl font-bold text-white">
+                    {selectedFeedback.clientName}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setSelectedFeedback(null)}
+                  aria-label="Close feedback details"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-300 transition hover:bg-stone-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
+                  <XIcon aria-hidden="true" className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="mt-5 flex items-center gap-3">
+                <StarRating value={selectedFeedback.rating} size="md" />
+                <span className="font-semibold text-stone-200">
+                  {selectedFeedback.rating}/5
+                </span>
+              </div>
+              {selectedFeedback.barberName && (
+                <p className="mt-4 text-sm text-stone-400">
+                  Barber: {selectedFeedback.barberName}
+                </p>
+              )}
+              <p className="mt-5 whitespace-pre-wrap break-words text-base leading-7 text-stone-200">
+                {selectedFeedback.comment?.trim()
+                  ? `“${selectedFeedback.comment.trim()}”`
+                  : 'No written comment was provided for this rating.'}
+              </p>
+            </div>
+          )}
+        </dialog>
       </section>
 
       <Footer />
-    </div>
+    </main>
   );
 }

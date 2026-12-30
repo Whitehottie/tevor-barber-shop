@@ -27,10 +27,15 @@ Only needed if Step 1 ran on an **older** copy of schema, or you want service cl
 | 4 | `migrations/add_veterinarian_availability_columns.sql` | Only if availability columns missing (legacy filename; alters `barbers` after rename) |
 | 5 | `migrations/rename_veterinarians_to_barbers.sql` | **Run once** if your DB still has `veterinarians` / `veterinarian_id` |
 | 6 | `migrations/add_barber_session_schedule.sql` | Slot interval + session start/end columns |
-| 7 | `migrations/add_appointment_delete_policies.sql` | Clients & barbers can delete own appointment history |
+| 7 | `migrations/add_appointment_delete_policies.sql` | Assigned barbers can delete appointments |
 | 8 | `migrations/add_barber_client_records.sql` | Admin barber walk-in / online daily records |
 | 9 | `migrations/add_appointment_feedback.sql` | Client ratings & feedback for landing page |
-| 10 | `migrations/add_barber_avatar.sql` | Barber profile pictures (storage + avatar_url) |
+| 10 | `migrations/add_client_appointment_history_visibility.sql` | Customers can remove closed appointments from their own history |
+| 11 | `migrations/add_barber_avatar.sql` | Barber profile pictures (storage + avatar_url) |
+| 12 | `migrations/add_account_avatar_policies.sql` | Customers can manage their own profile pictures |
+| 13 | `migrations/add_appointment_completion_time.sql` | Record when an appointment is completed |
+| 14 | `migrations/add_barber_owned_client_records.sql` | Give barbers ownership of their daily records |
+| 15 | `migrations/add_admin_barber_record_roster.sql` | Let admins add and remove existing staff in Barber Records |
 
 **Fresh project after current `schema.sql`:** Step 1 alone is usually enough. Run Step 2 files only if something still fails in the app.
 
@@ -38,8 +43,8 @@ Only needed if Step 1 ran on an **older** copy of schema, or you want service cl
 
 1. **Authentication** → **Sign In / Providers** → **Email**
 2. Turn **ON** / **Enable** the Email provider (if you see “Email logins are disabled”, this is off)
-3. Turn **OFF** “Confirm email” (easier for testing)
-4. **Save**
+3. Enable **Allow new users to sign up** and turn off **Confirm email** for immediate sign-in.
+4. Save and follow the [email and password signup guide](SETUP.md#email-and-password-sign-up).
 
 ## C. Local app (.env)
 

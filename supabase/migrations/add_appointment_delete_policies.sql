@@ -1,11 +1,6 @@
--- Let clients and barbers permanently delete appointment history (admin already can)
+-- Allow assigned barbers to delete appointments. Customers use their own history visibility setting.
 
 drop policy if exists "appointments_delete_owner" on public.appointments;
-create policy "appointments_delete_owner"
-  on public.appointments for delete
-  to authenticated
-  using (owner_id = auth.uid());
-
 drop policy if exists "appointments_delete_provider" on public.appointments;
 create policy "appointments_delete_provider"
   on public.appointments for delete

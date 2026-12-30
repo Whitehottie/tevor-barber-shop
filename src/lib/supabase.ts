@@ -40,3 +40,13 @@ const clientKey = isSupabaseConfigured
   : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDYwMDAwMDAsImV4cCI6MTk2MTU3NjAwMH0.placeholder';
 
 export const supabase = createClient<Database>(clientUrl, clientKey);
+
+// Signing up a barber must not replace the admin's signed-in session.
+export const barberSignupAuth = createClient<Database>(clientUrl, clientKey, {
+  auth: {
+    storageKey: 'barber-signup',
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false
+  }
+}).auth;

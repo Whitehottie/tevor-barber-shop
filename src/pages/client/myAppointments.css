@@ -1,0 +1,161 @@
+.client-appointments {
+  container-type: inline-size;
+  letter-spacing: -0.015em;
+}
+
+body:has(.client-appointment-dialog[open]) { overflow: hidden; }
+
+.visit-schedule {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  padding-block: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+}
+.visit-schedule > div { padding-inline: 1rem; }
+.visit-schedule > div + div { border-left: 1px solid #e2e8f0; }
+.visit-schedule dt {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: #475569;
+  font-size: 0.8125rem;
+}
+.visit-schedule svg { width: 1rem; height: 1rem; }
+.visit-schedule dd { margin-top: 0.375rem; font-weight: 600; }
+.visit-schedule:not(:has(> :nth-child(3))) { grid-template-columns: 1.2fr 1fr; }
+
+@media (max-width: 455px) {
+  .visit-schedule { grid-template-columns: 1fr 1fr; }
+  .visit-schedule:has(> :nth-child(3)) > div:first-child {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem;
+    margin-bottom: 0.875rem;
+    padding-bottom: 0.875rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .visit-schedule:has(> :nth-child(3)) > div:first-child dd { margin-top: 0; }
+  .visit-schedule:has(> :nth-child(3)) > div:nth-child(2) { border-left: 0; }
+}
+
+.visit-filters,
+.visit-filters button,
+.visit-actions button {
+  display: flex;
+  align-items: center;
+}
+
+.visit-filters {
+  gap: 1.5rem;
+  padding-inline: 1.25rem;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.visit-filters button {
+  position: relative;
+  min-height: 3.5rem;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--admin-muted);
+}
+.visit-filters button span {
+  min-width: 1.375rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  background: #f1f3f6;
+  font-variant-numeric: tabular-nums;
+}
+.visit-filters button:hover,
+.visit-filters button[aria-pressed="true"] { color: var(--admin-ink); }
+.visit-filters button[aria-pressed="true"] span { background: #ffe5ac; }
+.visit-filters button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--admin-gold);
+}
+
+.client-visit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.6fr) minmax(6rem, 0.85fr) minmax(7rem, 1fr) 19rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.visit-time { display: grid; gap: 0.25rem; }
+.visit-time > span + span { margin-left: 1.3125rem; font-size: 0.8125rem; }
+.visit-actions {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 0.625rem;
+}
+.visit-actions button {
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.5rem;
+  border-width: 1px;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  transition: background-color 150ms;
+}
+
+@container (max-width: 56rem) {
+  .client-visit {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "date service actions" "date time actions" "date status actions";
+    gap: 0.375rem 1rem;
+  }
+  .client-visit > time { grid-area: date; align-self: start; }
+  .visit-service { grid-area: service; }
+  .visit-time { grid-area: time; display: flex; flex-wrap: wrap; align-items: center; }
+  .visit-time > span + span { margin-left: 0.25rem; }
+  .visit-time > span + span::before { content: "·"; margin-right: 0.5rem; }
+  .visit-status { grid-area: status; }
+  .visit-actions { grid-area: actions; width: 19rem; }
+}
+
+@container (max-width: 41rem) {
+  .visit-filters { padding-inline: 1rem; }
+  .visit-filters button { min-height: 3.25rem; gap: 0.25rem; font-size: 0.8125rem; }
+  .client-visit {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "date service status" "date time time" "actions actions actions";
+    align-items: start;
+    gap: 0.375rem 0.75rem;
+    padding: 1rem;
+  }
+  .visit-status { max-width: 7rem; }
+  .visit-actions { width: auto; grid-template-columns: 1fr 1fr; margin-top: 0.625rem; }
+  .visit-actions button { min-height: 2.75rem; }
+  .visit-actions button:only-child { grid-column: 1 / -1; }
+}
+
+@container (max-width: 25rem) {
+  .visit-filters { gap: 0.75rem; padding-inline: 0.75rem; }
+  .visit-filters select { font-size: 0.8125rem; }
+  .visit-actions button svg { display: none; }
+  .visit-actions button { font-size: 0.8125rem; padding-inline: 0.25rem; }
+}
+
+@container (max-width: 18rem) {
+  .visit-filters { flex-wrap: wrap; row-gap: 0; }
+  .visit-filters select { width: 100%; margin-block: 0.5rem; }
+}
+
+@container (max-width: 20rem) {
+  .client-visit {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "date service" "date time" "date status" "actions actions";
+  }
+  .visit-status { max-width: none; }
+  .visit-filters button span { display: none; }
+  .visit-actions { grid-template-columns: 1fr; }
+}

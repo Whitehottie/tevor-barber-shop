@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useFeedback } from './ActionFeedback';
+import { useState } from 'react';
 import type { Appointment } from '../data/types';
-import { CheckSquareIcon, SquareIcon, Trash2Icon, Loader2Icon } from 'lucide-react';
+import { CheckSquareIcon, SquareIcon, Trash2Icon } from 'lucide-react';
 
 export function useAppointmentSelection(visibleIds: string[]) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -49,154 +50,65 @@ export function useAppointmentSelection(visibleIds: string[]) {
 interface AppointmentHistoryToolbarProps {
   appointments: Appointment[];
   selection: ReturnType<typeof useAppointmentSelection>;
-  onDeleteIds: (ids: string[]) => Promise<void>;
-  emptyMessage?: string;
+  onRemoveIds: (ids: string[]) => Promise<void>;
 }
 
-export function AppointmentHistoryToolbar({
-  appointments,
-  selection,
-  onDeleteIds,
-  emptyMessage = 'No appointments to manage.'
-}: AppointmentHistoryToolbarProps) {
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState('');
+export function AppointmentHistoryToolbar({ appointments, selection, onRemoveIds }: AppointmentHistoryToolbarProps) {
+  const { confirmAction } = useFeedback();
+  const selectedIds = appointments.filter(appointment => selection.isSelected(appointment.id)).map(appointment => appointment.id);
+  const cancelledIds = appointments.filter(appointment => appointment.status === 'cancelled').map(appointment => appointment.id);
+  const buttonClass = 'inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50';
+  const removeClass = 'inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50';
 
-  const cancelledIds = useMemo(
-    () => appointments.filter((a) => a.status === 'cancelled').map((a) => a.id),
-    [appointments]
-  );
-
-  const runDelete = async (ids: string[], label: string) => {
-    if (ids.length === 0) return;
-    const ok = window.confirm(
-      `Permanently delete ${ids.length} appointment${ids.length === 1 ? '' : 's'} (${label})? This cannot be undone.`
-    );
-    if (!ok) return;
-    setDeleting(true);
-    setError('');
-    try {
-      await onDeleteIds(ids);
-      selection.clearSelection();
-      if (!selection.selectMode) setSelectModeOff(selection);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete appointments.');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const setSelectModeOff = (sel: typeof selection) => {
-    if (sel.selectMode) sel.toggleSelectMode();
-  };
-
-  const deleteSelected = () =>
-    runDelete(Array.from(selection.selectedIds), 'selected');
-
-  const deleteAllCancelled = () => runDelete(cancelledIds, 'cancelled');
-
-  const deleteAllVisible = () =>
-    runDelete(
-      appointments.map((a) => a.id),
-      'all shown'
-    );
-
-  if (appointments.length === 0) {
-    return (
-      <p className="text-sm text-gray-500 py-2">{emptyMessage}</p>
-    );
+  function confirmRemoval(ids: string[]) {
+    if (!ids.length) return;
+    const count = `${ids.length} appointment${ids.length === 1 ? '' : 's'}`;
+    confirmAction({
+      title: 'Remove from your appointment history?',
+      message: `Remove ${count} from your history. The barber and shop owner can still view the records.`,
+      label: 'Remove from history',
+      success: `Removed ${count} from your history.`,
+      action: async () => {
+        await onRemoveIds(ids);
+        selection.clearSelection();
+      }
+    });
   }
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-        <button
-          type="button"
-          disabled={deleting}
-          onClick={selection.toggleSelectMode}
-          className={`inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border transition ${
-            selection.selectMode
-              ? 'border-amber-500 bg-amber-50 text-amber-900'
-              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-          } disabled:opacity-50`}>
-          {selection.selectMode ? (
-            <CheckSquareIcon className="h-4 w-4" />
-          ) : (
-            <SquareIcon className="h-4 w-4" />
-          )}
-          {selection.selectMode ? 'Done selecting' : 'Select'}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <button type="button" aria-pressed={selection.selectMode} onClick={selection.toggleSelectMode} className={buttonClass}>
+          {selection.selectMode ? <CheckSquareIcon className="h-4 w-4" aria-hidden="true" /> : <SquareIcon className="h-4 w-4" aria-hidden="true" />}
+          {selection.selectMode ? 'Done selecting' : 'Select history'}
         </button>
-
-        {selection.selectMode && (
+        {selection.selectMode ? (
           <>
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={selection.selectAllVisible}
-              className="px-3 py-2 text-sm font-medium rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            <button type="button" onClick={selection.selectAllVisible} className={buttonClass}>
               Select all ({appointments.length})
             </button>
-            <button
-              type="button"
-              disabled={deleting || selection.selectedCount === 0}
-              onClick={selection.clearSelection}
-              className="px-3 py-2 text-sm font-medium rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            <button type="button" disabled={!selectedIds.length} onClick={selection.clearSelection} className={buttonClass}>
               Clear selection
             </button>
-            <button
-              type="button"
-              disabled={deleting || selection.selectedCount === 0}
-              onClick={() => void deleteSelected()}
-              className="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">
-              {deleting ? (
-                <Loader2Icon className="h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2Icon className="h-4 w-4" />
-              )}
-              Delete selected ({selection.selectedCount})
+            <button type="button" disabled={!selectedIds.length} onClick={() => confirmRemoval(selectedIds)} className={removeClass}>
+              <Trash2Icon className="h-4 w-4" aria-hidden="true" />
+              Remove selected ({selectedIds.length})
             </button>
           </>
-        )}
-
-        {!selection.selectMode && (
+        ) : (
           <>
-            <button
-              type="button"
-              disabled={deleting || cancelledIds.length === 0}
-              onClick={() => void deleteAllCancelled()}
-              className="inline-flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50">
-              <Trash2Icon className="h-4 w-4" />
-              Delete all cancelled ({cancelledIds.length})
+            <button type="button" disabled={!cancelledIds.length} onClick={() => confirmRemoval(cancelledIds)} className={buttonClass}>
+              Remove cancelled ({cancelledIds.length})
             </button>
-            <button
-              type="button"
-              disabled={deleting}
-              onClick={() => void deleteAllVisible()}
-              className="inline-flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-              <Trash2Icon className="h-4 w-4" />
-              Delete all shown ({appointments.length})
+            <button type="button" onClick={() => confirmRemoval(appointments.map(appointment => appointment.id))} className={removeClass}>
+              <Trash2Icon className="h-4 w-4" aria-hidden="true" />
+              Remove all history ({appointments.length})
             </button>
           </>
-        )}
-
-        {deleting && (
-          <span className="inline-flex items-center gap-1 text-xs text-gray-500">
-            <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
-            Deleting…
-          </span>
         )}
       </div>
-
       {selection.selectMode && (
-        <p className="text-xs text-gray-500">
-          Tap each appointment to select it, then delete selected — or use quick actions when not in select mode.
-        </p>
-      )}
-
-      {error && (
-        <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-          {error}
-        </p>
+        <p className="text-xs text-gray-500">Select completed or cancelled appointments to remove from your history.</p>
       )}
     </div>
   );

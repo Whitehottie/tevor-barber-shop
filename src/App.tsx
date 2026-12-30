@@ -1,6 +1,7 @@
-import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AppProvider } from './data/store';
+import { AppProvider, useApp } from './data/store';
+import { dashboardPathForRole } from './lib/routing';
+import { ActionFeedback } from './components/ActionFeedback';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
@@ -10,172 +11,97 @@ import { ClientDashboard } from './pages/client/ClientDashboard';
 import { BookAppointment } from './pages/client/BookAppointment';
 import { MyAppointments } from './pages/client/MyAppointments';
 import { ProviderDashboard } from './pages/provider/ProviderDashboard';
+import { ScheduleStatusPage } from './pages/provider/ScheduleStatusPage';
 import { AppointmentDetail } from './pages/provider/AppointmentDetail';
+import { DashboardLayout } from './components/DashboardLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { CreateProvider } from './pages/admin/CreateProvider';
 import { ManageSchedule } from './pages/provider/ManageSchedule';
+import { MyClientRecords } from './pages/provider/MyClientRecords';
 import { ManageAppointments } from './pages/admin/ManageAppointments';
-import { ManageClients } from './pages/admin/ManageClients';
-import { ManageStaff } from './pages/admin/ManageStaff';
+import { ManageUsers } from './pages/admin/ManageUsers';
 import { ManageServices } from './pages/admin/ManageServices';
 import { ManageBarberRecords } from './pages/admin/ManageBarberRecords';
+import { ShopReports } from './pages/admin/ShopReports';
 import { ManageFeedback } from './pages/admin/ManageFeedback';
 import { Settings } from './pages/Settings';
+
+function HomeRoute() {
+  const { authReady, currentUser } = useApp();
+  if (!authReady) {
+    return <div role="status" className="grid min-h-screen place-items-center text-slate-600">Loading…</div>;
+  }
+  if (currentUser) {
+    return <Navigate to={dashboardPathForRole(currentUser.role)} replace />;
+  }
+  return <><Navbar /><LandingPage /></>;
+}
+
 export function App() {
   return (
     <AppProvider>
       <BrowserRouter>
         <div className="min-h-screen bg-gray-50">
-          <Navbar />
+          <ActionFeedback>
           <Routes>
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={<HomeRoute />} />
             <Route path="/signin" element={<SignIn />} />
             <Route path="/signup" element={<SignUp />} />
 
-            {/* Client Routes */}
             <Route
-              path="/client/dashboard"
-              element={
-              <ProtectedRoute allowedRoles={['client']}>
-                  <ClientDashboard />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/client/book"
-              element={
-              <ProtectedRoute allowedRoles={['client']}>
-                  <BookAppointment />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/client/appointments"
-              element={
-              <ProtectedRoute allowedRoles={['client']}>
-                  <MyAppointments />
-                </ProtectedRoute>
-              } />
-
-            <Route
-              path="/client/settings"
+              path="/client"
               element={
                 <ProtectedRoute allowedRoles={['client']}>
-                  <Settings />
+                  <DashboardLayout role="client" />
                 </ProtectedRoute>
-              } />
-            
-            {/* Provider Routes */}
-            <Route
-              path="/provider/dashboard"
-              element={
-              <ProtectedRoute allowedRoles={['provider']}>
-                  <ProviderDashboard />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/provider/appointment/:id"
-              element={
-                <ProtectedRoute allowedRoles={['provider']}>
-                  <AppointmentDetail />
-                </ProtectedRoute>
-              }
-            />
+              }>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<ClientDashboard />} />
+              <Route path="book" element={<BookAppointment />} />
+              <Route path="appointments" element={<MyAppointments />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
 
             <Route
-              path="/provider/schedule"
+              path="/provider"
               element={
                 <ProtectedRoute allowedRoles={['provider']}>
-                  <ManageSchedule />
+                  <DashboardLayout role="provider" />
                 </ProtectedRoute>
-              }
-            />
+              }>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<ProviderDashboard />} />
+              <Route path="appointments" element={<Navigate to="pending" replace />} />
+              <Route path="appointments/:status" element={<ScheduleStatusPage />} />
+              <Route path="appointment/:id" element={<AppointmentDetail />} />
+              <Route path="schedule" element={<ManageSchedule />} />
+              <Route path="client-records" element={<MyClientRecords />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
 
             <Route
-              path="/provider/settings"
-              element={
-                <ProtectedRoute allowedRoles={['provider']}>
-                  <Settings />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Admin Routes */}
-            <Route
-              path="/admin/dashboard"
+              path="/admin"
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
-                  <AdminDashboard />
+                  <DashboardLayout role="admin" />
                 </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/admin/create-provider"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <CreateProvider />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/admin/appointments"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <ManageAppointments />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/admin/clients"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <ManageClients />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/admin/staff"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <ManageStaff />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/admin/services"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <ManageServices />
-                </ProtectedRoute>
-              } />
-            
-            <Route
-              path="/admin/barber-records"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <ManageBarberRecords />
-                </ProtectedRoute>
-              } />
-
-            <Route
-              path="/admin/feedback"
-              element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                  <ManageFeedback />
-                </ProtectedRoute>
-              } />
-
-            <Route
-              path="/admin/settings"
-              element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <Settings />
-                </ProtectedRoute>
-              } />
-
+              }>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="create-provider" element={<CreateProvider />} />
+              <Route path="appointments" element={<ManageAppointments />} />
+              <Route path="users" element={<ManageUsers />} />
+              <Route path="clients" element={<Navigate to="/admin/users?tab=clients" replace />} />
+              <Route path="staff" element={<Navigate to="/admin/users?tab=staff" replace />} />
+              <Route path="services" element={<ManageServices />} />
+              <Route path="barber-records" element={<ManageBarberRecords />} />
+              <Route path="reports" element={<ShopReports />} />
+              <Route path="feedback" element={<ManageFeedback />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </ActionFeedback>
         </div>
       </BrowserRouter>
     </AppProvider>);

@@ -14,19 +14,6 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
--- Pets
-create table if not exists public.pets (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles (id) on delete cascade,
-  name text not null,
-  species text not null default '',
-  breed text not null default '',
-  age integer not null default 0,
-  weight numeric not null default 0,
-  medical_notes text not null default '',
-  created_at timestamptz not null default now()
-);
-
 -- Services
 create table if not exists public.services (
   id uuid primary key default gen_random_uuid(),
@@ -59,7 +46,6 @@ create table if not exists public.barbers (
 -- Appointments
 create table if not exists public.appointments (
   id uuid primary key default gen_random_uuid(),
-  pet_id uuid references public.pets (id) on delete set null,
   owner_id uuid not null references public.profiles (id) on delete cascade,
   service_id uuid not null references public.services (id) on delete restrict,
   barber_id uuid not null references public.barbers (id) on delete restrict,
@@ -68,8 +54,47 @@ create table if not exists public.appointments (
   status text not null check (status in ('pending', 'confirmed', 'upcoming', 'completed', 'cancelled', 'checked-in')) default 'pending',
   notes text,
   visit_notes text,
+  hidden_from_client boolean not null default false,
+  completed_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+create unique index if not exists appointments_one_active_per_client
+  on public.appointments (owner_id)
+  where status in ('pending', 'upcoming', 'confirmed', 'checked-in');
+
+create or replace function public.track_appointment_completion()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.status <> 'completed' then
+    new.completed_at := null;
+  elsif tg_op = 'INSERT' then
+    new.completed_at := statement_timestamp();
+  elsif old.status is distinct from new.status then
+    new.completed_at := statement_timestamp();
+  elsif old.completed_at is null and new.completed_at is not null and (
+    public.is_admin() or (
+      public.is_provider() and exists (
+        select 1 from public.barbers where id = new.barber_id and user_id = auth.uid()
+      )
+    )
+  ) then
+    -- An assigned barber or admin confirmed that a legacy booking was completed today.
+    new.completed_at := statement_timestamp();
+  else
+    new.completed_at := old.completed_at;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists track_appointment_completion on public.appointments;
+create trigger track_appointment_completion
+  before insert or update of status, completed_at on public.appointments
+  for each row execute function public.track_appointment_completion();
 
 -- Auto-create profile on sign-up
 create or replace function public.handle_new_user()
@@ -85,7 +110,7 @@ begin
     coalesce(new.email, ''),
     coalesce(new.raw_user_meta_data->>'name', ''),
     coalesce(new.raw_user_meta_data->>'phone', ''),
-    coalesce(new.raw_user_meta_data->>'role', 'client')
+    case when new.raw_user_meta_data->>'role' = 'provider' then 'provider' else 'client' end
   )
   on conflict (id) do update set
     email = excluded.email,
@@ -138,7 +163,6 @@ $$;
 
 -- RLS
 alter table public.profiles enable row level security;
-alter table public.pets enable row level security;
 alter table public.services enable row level security;
 alter table public.barbers enable row level security;
 alter table public.appointments enable row level security;
@@ -167,31 +191,6 @@ create policy "profiles_delete_admin"
   on public.profiles for delete
   to authenticated
   using (public.is_admin());
-
--- Pets policies
-create policy "pets_select"
-  on public.pets for select
-  to authenticated
-  using (
-    owner_id = auth.uid()
-    or public.is_admin()
-    or public.is_provider()
-  );
-
-create policy "pets_insert"
-  on public.pets for insert
-  to authenticated
-  with check (owner_id = auth.uid() or public.is_admin());
-
-create policy "pets_update"
-  on public.pets for update
-  to authenticated
-  using (owner_id = auth.uid() or public.is_admin());
-
-create policy "pets_delete"
-  on public.pets for delete
-  to authenticated
-  using (owner_id = auth.uid() or public.is_admin());
 
 -- Services policies
 create policy "services_select_authenticated"
@@ -271,11 +270,6 @@ create policy "appointments_delete_admin"
   to authenticated
   using (public.is_admin());
 
-create policy "appointments_delete_owner"
-  on public.appointments for delete
-  to authenticated
-  using (owner_id = auth.uid());
-
 create policy "appointments_delete_provider"
   on public.appointments for delete
   to authenticated
@@ -295,3 +289,4 @@ where not exists (select 1 from public.services limit 1);
 
 -- Barbers are created via Admin → Add Barber (auth + barbers row).
 -- Do not seed unlinked barber rows — they appear as bookable "ghost" barbers.
+-- Run migrations/admin_deletions.sql next to enable admin-only barber account deletion.

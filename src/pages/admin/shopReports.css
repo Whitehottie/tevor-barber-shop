@@ -1,0 +1,71 @@
+.shop-report {
+  container-type: inline-size;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.shop-report header span { border-radius: 0.625rem; }
+.report-controls, .report-picker {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.report-controls { flex-wrap: wrap; gap: 0.75rem; }
+.report-picker { gap: 0.375rem; }
+.report-picker > * {
+  min-height: var(--admin-control);
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+  background: white;
+}
+.report-picker input {
+  width: 11rem;
+  min-width: 0;
+  padding-inline: 0.625rem;
+  font-weight: 500;
+}
+.report-picker button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--admin-control);
+}
+.report-picker button:enabled:hover { background: #f8fafc; border-color: #f59e0b; }
+.report-picker button:disabled { opacity: 0.4; cursor: not-allowed; }
+.shop-report :is(th, td) { text-align: center; padding: 0.625rem 0.375rem; }
+.shop-report th { font-weight: 600; }
+.shop-report th:first-child { text-align: left; padding-left: 1rem; }
+.shop-report :is(th, td):last-child { text-align: right; padding-right: 1rem; }
+
+@container (max-width: 38rem) {
+  .shop-report header { padding: 0.875rem; }
+  .report-controls, .report-picker { width: 100%; }
+  .report-controls { gap: 0.5rem; }
+  .report-controls > button { order: 1; }
+  .report-picker input { flex: 1; width: 0; }
+  .shop-report thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .shop-report :is(table, tbody) { display: block; }
+  .shop-report tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.8fr 1.5fr;
+    gap: 0.625rem 0.25rem;
+    padding: 0.875rem;
+  }
+  .shop-report tbody th { grid-column: 1 / -1; }
+  .shop-report tbody :is(th, td) { padding: 0; text-align: left; }
+  .shop-report tbody td:last-child { text-align: right; }
+  .shop-report td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--admin-muted);
+  }
+}

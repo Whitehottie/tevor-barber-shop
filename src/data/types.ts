@@ -8,17 +8,6 @@ export interface User {
   role: UserRole;
 }
 
-export interface Pet {
-  id: string;
-  ownerId: string;
-  name: string;
-  species: string;
-  breed: string;
-  age: number;
-  weight: number;
-  medicalNotes: string;
-}
-
 export interface Service {
   id: string;
   name: string;
@@ -48,7 +37,8 @@ export type AppointmentStatus =
 
 export interface Appointment {
   id: string;
-  petId?: string | null;
+  createdAt?: string;
+  completedAt?: string;
   ownerId: string;
   serviceId: string;
   barberId: string;
@@ -57,6 +47,7 @@ export interface Appointment {
   status: AppointmentStatus;
   notes?: string;
   visitNotes?: string;
+  hiddenFromClient?: boolean;
 }
 
 export interface SignUpInput {
@@ -73,9 +64,22 @@ export interface CreateProviderInput extends SignUpInput {
 
 export interface BarberRecordProfile {
   id: string;
+  ownerId?: string | null;
   name: string;
   recordStartDate: string;
   createdAt: string;
+}
+
+export interface WalkInService {
+  serviceId: string;
+  name: string;
+  priceCentavos: number;
+  count: number;
+}
+
+export interface WalkInRecord {
+  walkInServices: WalkInService[];
+  notes?: string;
 }
 
 export interface BarberRecordEntry {
@@ -83,7 +87,9 @@ export interface BarberRecordEntry {
   profileId: string;
   entryDate: string;
   walkInClients: number;
+  walkInServices?: WalkInService[];
   onlineClients: number;
+  incomeCentavos?: number | null;
   notes?: string;
   createdAt: string;
 }

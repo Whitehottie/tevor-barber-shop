@@ -15,6 +15,6 @@ select
   coalesce(u.email, ''),
   coalesce(u.raw_user_meta_data->>'name', ''),
   coalesce(u.raw_user_meta_data->>'phone', ''),
-  coalesce(u.raw_user_meta_data->>'role', 'client')
+  case when u.raw_user_meta_data->>'role' = 'provider' then 'provider' else 'client' end
 from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);

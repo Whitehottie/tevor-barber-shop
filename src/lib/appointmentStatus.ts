@@ -1,4 +1,10 @@
-import type { AppointmentStatus } from '../data/types';
+import type { Appointment, AppointmentStatus } from '../data/types';
+import { getLocalDateString } from './bookingConstants';
+
+export function getAppointmentCompletionDate(appointment: Appointment): string | undefined {
+  if (appointment.status !== 'completed') return undefined;
+  return appointment.completedAt ? getLocalDateString(new Date(appointment.completedAt)) : appointment.date;
+}
 
 /** Client booked; barber has not confirmed yet */
 export function needsBarberConfirmation(status: AppointmentStatus): boolean {
@@ -13,13 +19,12 @@ export function canBarberCheckIn(status: AppointmentStatus): boolean {
   return status === 'confirmed';
 }
 
+export const ACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
+  'pending', 'upcoming', 'confirmed', 'checked-in'
+];
+
 export function isActiveAppointment(status: AppointmentStatus): boolean {
-  return (
-    status === 'pending' ||
-    status === 'upcoming' ||
-    status === 'confirmed' ||
-    status === 'checked-in'
-  );
+  return ACTIVE_APPOINTMENT_STATUSES.includes(status);
 }
 
 /** Past / closed records — for history cleanup only, not the live schedule */

@@ -1,36 +1,35 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { ScissorsIcon } from 'lucide-react';
 import { BRAND_NAME, BRAND_TAGLINE } from '../lib/bookingConstants';
 
 export function Footer() {
   return (
-    <footer className="bg-stone-950 border-t border-stone-800 text-stone-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="col-span-1">
-            <div className="flex items-center space-x-2 mb-4">
-              <ScissorsIcon className="h-8 w-8 text-amber-400" />
-              <span className="text-2xl font-bold text-white">{BRAND_NAME}</span>
+    <footer className="bg-stone-950 text-stone-300">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 sm:gap-6">
+          <div className="col-span-2 sm:col-span-1">
+            <div className="mb-3 flex items-center gap-2.5">
+              <ScissorsIcon aria-hidden="true" className="h-7 w-7 text-amber-400" />
+              <span className="text-lg font-bold text-white">{BRAND_NAME}</span>
             </div>
             <p className="text-stone-500 text-sm">{BRAND_TAGLINE}</p>
           </div>
 
           <div>
-            <h3 className="font-semibold text-white mb-4">For clients</h3>
-            <ul className="space-y-2 text-sm text-stone-500">
+            <h3 className="mb-3 font-semibold text-white">For clients</h3>
+            <ul className="space-y-2 text-sm text-stone-400">
               <li>
-                <Link to="/signup" className="hover:text-amber-400">
+                <Link to="/signup" className="transition hover:text-amber-400">
                   Book appointment
                 </Link>
               </li>
               <li>
-                <a href="/#services" className="hover:text-amber-400">
+                <a href="/#services" className="transition hover:text-amber-400">
                   Services
                 </a>
               </li>
               <li>
-                <a href="/#features" className="hover:text-amber-400">
+                <a href="/#how-it-works" className="transition hover:text-amber-400">
                   How it works
                 </a>
               </li>
@@ -38,15 +37,15 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="font-semibold text-white mb-4">For the shop</h3>
-            <ul className="space-y-2 text-sm text-stone-500">
+            <h3 className="mb-3 font-semibold text-white">For the shop</h3>
+            <ul className="space-y-2 text-sm text-stone-400">
               <li>
-                <Link to="/signin" className="hover:text-amber-400">
+                <Link to="/signin" className="transition hover:text-amber-400">
                   Staff sign in
                 </Link>
               </li>
               <li>
-                <a href="/#features" className="hover:text-amber-400">
+                <a href="/#features" className="transition hover:text-amber-400">
                   Features
                 </a>
               </li>
@@ -54,8 +53,8 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="font-semibold text-white mb-4">Hours</h3>
-            <ul className="space-y-2 text-sm text-stone-500">
+            <h3 className="mb-3 font-semibold text-white">Hours</h3>
+            <ul className="space-y-2 text-sm text-stone-400">
               <li>Mon – Sat: 9:00 AM – 5:00 PM</li>
               <li>30-min appointment slots</li>
               <li>Sunday: Closed</li>
@@ -63,7 +62,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="border-t border-stone-800 mt-8 pt-8 text-center text-sm text-stone-600">
+        <div className="mt-8 pt-5 text-center text-xs text-stone-500">
           <p>&copy; {new Date().getFullYear()} {BRAND_NAME}. All rights reserved.</p>
         </div>
       </div>

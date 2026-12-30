@@ -1,23 +1,29 @@
-import React, {
+import {
   useState,
   createContext,
   useContext,
   ReactNode,
   useEffect,
-  useCallback
+  useCallback,
+  useMemo,
+  useRef
 } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { ShopStream } from './shopStream';
+import { useLiveRows, type LoadState } from './useLiveRows';
+import { mapProfile, mapService, mapBarber, mapAppointment, mapAppointmentFeedback,
+  mapBarberRecordEntry, mapBarberRecordProfile } from '../lib/mappers';
+import { isLegacyVetService } from '../lib/bookingConstants';
 import * as api from './supabaseApi';
 import type {
   Appointment,
   CreateProviderInput,
-  Pet,
   Service,
   SignUpInput,
   User,
-  UserRole,
   Barber,
   BarberRecordEntry,
+  WalkInRecord,
   BarberRecordProfile,
   AppointmentFeedback
 } from './types';
@@ -25,7 +31,6 @@ import type {
 export type {
   UserRole,
   User,
-  Pet,
   Service,
   Barber,
   AppointmentStatus,
@@ -34,10 +39,16 @@ export type {
   CreateProviderInput
 } from './types';
 
+function visibleService(row: Parameters<typeof mapService>[0]) {
+  return isLegacyVetService(row.name) ? null : mapService(row);
+}
+
 interface AppState {
+  stream: ShopStream;
+  recordsStatus: LoadState;
+  feedbackStatus: LoadState;
   currentUser: User | null;
   users: User[];
-  pets: Pet[];
   services: Service[];
   barbers: Barber[];
   appointments: Appointment[];
@@ -45,6 +56,7 @@ interface AppState {
   barberRecordEntries: BarberRecordEntry[];
   appointmentFeedback: AppointmentFeedback[];
   loading: boolean;
+  loadError: string;
   authReady: boolean;
   isConfigured: boolean;
   signIn: (email: string, password: string) => Promise<User | null>;
@@ -52,20 +64,20 @@ interface AppState {
   signOut: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   createProvider: (input: CreateProviderInput) => Promise<User>;
-  addPet: (pet: Omit<Pet, 'id'>) => Promise<Pet>;
-  updatePet: (id: string, pet: Partial<Pet>) => Promise<void>;
-  deletePet: (id: string) => Promise<void>;
   addAppointment: (appointment: Omit<Appointment, 'id'>) => Promise<Appointment>;
   updateAppointment: (
     id: string,
     appointment: Partial<Appointment>
   ) => Promise<void>;
+  recordAppointmentCompletedToday: (id: string) => Promise<void>;
   cancelAppointment: (id: string) => Promise<void>;
   deleteAppointment: (id: string) => Promise<void>;
   deleteAppointments: (ids: string[]) => Promise<void>;
-  addUser: (input: SignUpInput) => Promise<User>;
+  removeAppointmentsFromHistory: (ids: string[]) => Promise<void>;
   updateUser: (id: string, user: Partial<User>) => Promise<void>;
-  deleteUser: (id: string) => Promise<void>;
+  updateClient: (id: string, details: Pick<User, 'name' | 'phone'>) => Promise<void>;
+  deleteClientAccount: (id: string) => Promise<void>;
+  deleteBarberAccount: (id: string) => Promise<void>;
   updateService: (id: string, service: Partial<Service>) => Promise<void>;
   addService: (service: Omit<Service, 'id'>) => Promise<Service>;
   deleteService: (id: string) => Promise<void>;
@@ -74,17 +86,20 @@ interface AppState {
     id: string,
     updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name' | 'avatarUrl'>>
   ) => Promise<void>;
-  uploadBarberAvatar: (barberId: string, file: File) => Promise<void>;
-  removeBarberAvatar: (barberId: string) => Promise<void>;
-  deleteBarber: (id: string) => Promise<void>;
-  refreshBarberRecords: () => Promise<void>;
-  addBarberRecordProfile: (name: string, recordStartDate: string) => Promise<BarberRecordProfile>;
+  accountAvatar: {
+    url?: string | null;
+    loading: boolean;
+    error?: string;
+    retry?: () => void;
+    save?: (file: File | null) => Promise<void>;
+  };
+  addBarberRecordProfile: (owner: User, startDate: string) => Promise<BarberRecordProfile>;
   deleteBarberRecordProfile: (id: string) => Promise<void>;
   addBarberRecordEntry: (
-    entry: Omit<BarberRecordEntry, 'id' | 'createdAt'>
+    entry: WalkInRecord & Pick<BarberRecordEntry, 'profileId' | 'entryDate'>
   ) => Promise<BarberRecordEntry>;
   deleteBarberRecordEntry: (id: string) => Promise<void>;
-  refreshAppointmentFeedback: () => Promise<void>;
+  updateBarberRecordEntry: (id: string, entry: WalkInRecord) => Promise<void>;
   submitClientFeedback: (
     appointmentId: string,
     rating: number,
@@ -100,62 +115,95 @@ interface AppState {
 
 const AppContext = createContext<AppState | undefined>(undefined);
 
+function useProfileAvatar(userId: string | undefined, stream: ShopStream) {
+  const [photo, setPhoto] = useState<{ userId: string; url: string | null; error?: string }>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!userId) {
+      setPhoto(undefined);
+      return;
+    }
+    let active = true;
+    api.fetchProfileAvatar(userId).then(url => {
+      if (active) setPhoto({ userId, url });
+    }).catch(() => {
+      if (active) setPhoto({ userId, url: null, error: 'Could not load your profile picture.' });
+    });
+    return () => { active = false; };
+  }, [userId, attempt]);
+
+  useEffect(() => {
+    if (userId) return stream.watch('avatar', () => setAttempt(value => value + 1), false);
+  }, [stream, userId]);
+
+  const current = photo?.userId === userId ? photo : undefined;
+  return {
+    url: current?.url,
+    loading: Boolean(userId && !current),
+    error: current?.error,
+    retry() {
+      setPhoto(undefined);
+      setAttempt(value => value + 1);
+    },
+    async save(file: File | null) {
+      if (!userId) throw new Error('Sign in to update your photo.');
+      const url = await api.saveProfileAvatar(userId, file);
+      setPhoto({ userId, url });
+      await supabase.rpc('profile_photo_changed', {});
+    }
+  };
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
-  const [pets, setPets] = useState<Pet[]>([]);
-  const [services, setServices] = useState<Service[]>([]);
-  const [barbers, setBarbers] = useState<Barber[]>([]);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [barberRecordProfiles, setBarberRecordProfiles] = useState<BarberRecordProfile[]>([]);
-  const [barberRecordEntries, setBarberRecordEntries] = useState<BarberRecordEntry[]>([]);
-  const [appointmentFeedback, setAppointmentFeedback] = useState<AppointmentFeedback[]>([]);
-  const [loading, setLoading] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const id = currentUser?.id;
+  const role = currentUser?.role;
+  const stream = useMemo(() => new ShopStream(id, role), [id, role]);
+  const enabled = authReady && isSupabaseConfigured;
+  const session = enabled && id ? stream : null;
+  const staff = role === 'admin' || role === 'provider' ? session : null;
+  const profileAvatar = useProfileAvatar(role === 'provider' ? undefined : id, stream);
+  const [users, setUsers, profiles] = useLiveRows(session, 'profiles', mapProfile);
+  const [services, setServices, catalog] = useLiveRows(session, 'services', visibleService);
+  const [barbers, setBarbers, roster] = useLiveRows(session, 'barbers', mapBarber);
+  const [appointments, setAppointments, bookings] = useLiveRows(session, 'appointments', mapAppointment);
+  const [barberRecordProfiles, setBarberRecordProfiles, recordProfiles] = useLiveRows(staff, 'barber_record_profiles', mapBarberRecordProfile);
+  const [barberRecordEntries, setBarberRecordEntries, entries] = useLiveRows(staff, 'barber_record_entries', mapBarberRecordEntry);
+  const [appointmentFeedback, setAppointmentFeedback, feedbackStatus] = useLiveRows(enabled ? stream : null, 'appointment_feedback', mapAppointmentFeedback);
+  const recordsStatus = [recordProfiles, entries].includes('error') ? 'error'
+    : [recordProfiles, entries].includes('loading') ? 'loading' : 'ready';
+  const states = { profiles, services: catalog, appointments: bookings, barbers: roster };
+  const failed = Object.keys(states).filter(key => states[key as keyof typeof states] === 'error');
+  const loading = Object.values(states).includes('loading');
+  const loadError = failed.length ? 'Could not load ' + failed.join(', ') + '. Retrying automatically.' : '';
 
-  const refreshData = useCallback(async () => {
-    if (!isSupabaseConfigured) return;
-    setLoading(true);
-    try {
-      const [profiles, petsData, rawServices, appointmentsData] = await Promise.all([
-        api.fetchAllProfiles(),
-        api.fetchPets(),
-        api.fetchServices(),
-        api.fetchAppointments()
-      ]);
+  useEffect(() => {
+    if (enabled) return stream.connect();
+  }, [enabled, stream]);
 
-      let barbersData = await api.fetchBarbers();
+  useEffect(() => {
+    if (!id || !session || profiles !== 'ready') return;
+    const me = users.find(user => user.id === id);
+    setCurrentUser(previous => previous?.id === id ? me ?? null : previous);
+  }, [users, id, profiles, session]);
 
-      const {
-        data: { session }
-      } = await supabase.auth.getSession();
-      if (session?.user) {
-        const me =
-          profiles.find((p) => p.id === session.user.id) ??
-          (await api.fetchProfile(session.user.id));
-        if (me) {
-          try {
-            await api.ensureProviderAccountReady(me);
-            barbersData = await api.fetchBarbers();
-          } catch (err) {
-            console.error('ensureProviderAccountReady:', err);
-          }
-        }
-      }
-
-      const servicesData = await api.ensureBarberDefaultServices(rawServices);
-      setUsers(profiles);
-      setPets(petsData);
-      setServices(servicesData);
-      setBarbers(barbersData);
-      setAppointments(appointmentsData);
-    } catch (err) {
-      console.error('Failed to load app data from Supabase:', err);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      console.warn(
+        'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable authentication and data access.'
+      );
     }
   }, []);
 
+  const refreshData = useCallback(async () => {
+    for (const resource of ['profiles','services','appointments','barbers'] as const) stream.invalidate(resource);
+  }, [stream]);
+
+  const interactiveAuth = useRef(false);
+  const signedInId = useRef(id);
+  signedInId.current = id;
   useEffect(() => {
     if (!isSupabaseConfigured) {
       setAuthReady(true);
@@ -163,6 +211,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     let mounted = true;
+    let authVersion = 0;
+    let deferred: number | undefined;
 
     const initAuth = async () => {
       try {
@@ -180,8 +230,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 console.error('ensureProviderAccountReady on init:', err);
               }
             }
-            setCurrentUser(profile);
-            if (profile) void refreshData();
+            if (mounted && authVersion === 0) setCurrentUser(profile);
           } catch (err) {
             console.error('Failed to load profile on init:', err);
           }
@@ -201,16 +250,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      if (event === 'INITIAL_SESSION') return;
+      if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
+      if (session?.user && (interactiveAuth.current || signedInId.current === session.user.id)) return;
 
-      setTimeout(() => {
+      const version = ++authVersion;
+      window.clearTimeout(deferred);
+      deferred = window.setTimeout(() => {
         if (!mounted) return;
 
         if (session?.user) {
           void (async () => {
             try {
-              let profile = await api.fetchProfile(session.user!.id);
-              if (!mounted) return;
+              let profile = await api.fetchProfile(session.user.id);
+              if (!mounted || version !== authVersion) return;
               if (profile) {
                 try {
                   profile = await api.ensureProviderAccountReady(profile);
@@ -218,53 +270,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   console.error('ensureProviderAccountReady on auth change:', err);
                 }
               }
-              setCurrentUser(profile);
-              if (profile) void refreshData();
+              if (mounted && version === authVersion) setCurrentUser(profile);
             } catch (err) {
               console.error('Failed to load profile after auth change:', err);
             }
           })();
         } else {
           setCurrentUser(null);
-          setUsers([]);
-          setPets([]);
-          setServices([]);
-          setBarbers([]);
-          setAppointments([]);
         }
       }, 0);
     });
 
     return () => {
       mounted = false;
+      window.clearTimeout(deferred);
       subscription.unsubscribe();
     };
-  }, [refreshData]);
+  }, []);
 
-  const signIn = async (email: string, password: string): Promise<User | null> => {
-    const user = await api.signInWithEmail(email.trim().toLowerCase(), password);
-    if (user) {
-      setCurrentUser(user);
-      void refreshData();
+  async function authenticate<T extends User | null>(login: () => Promise<T>): Promise<T> {
+    interactiveAuth.current = true;
+    try {
+      const user = await login();
+      if (user) setCurrentUser(user);
+      return user;
+    } finally {
+      interactiveAuth.current = false;
     }
-    return user;
-  };
-
-  const signUp = async (input: SignUpInput): Promise<User> => {
-    const user = await api.signUpWithEmail(input);
-    setCurrentUser(user);
-    void refreshData();
-    return user;
-  };
-
+  }
+  const signIn = (email: string, password: string) =>
+    authenticate(() => api.signInWithEmail(email.trim().toLowerCase(), password));
+  const signUp = (input: SignUpInput) => authenticate(() => api.signUpWithEmail(input));
   const signOut = async () => {
     await api.signOutUser();
     setCurrentUser(null);
-    setUsers([]);
-    setPets([]);
-    setServices([]);
-    setBarbers([]);
-    setAppointments([]);
   };
 
   const changePassword = async (currentPassword: string, newPassword: string) => {
@@ -279,41 +318,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const createProvider = async (input: CreateProviderInput): Promise<User> => {
-    const {
-      data: { session }
-    } = await supabase.auth.getSession();
-    const user = await api.createProviderAccount(input);
-    if (session?.user) {
-      const adminProfile = await api.fetchProfile(session.user.id);
-      setCurrentUser(adminProfile);
+    if (currentUser?.role !== 'admin') {
+      throw new Error('Only admins can create barber accounts.');
     }
-    await refreshData();
+    const user = await api.createProviderAccount(input);
+    setUsers(prev => [...prev.filter(row => row.id !== user.id), user]);
     return user;
-  };
-
-  const addPet = async (petData: Omit<Pet, 'id'>): Promise<Pet> => {
-    const newPet = await api.insertPet(petData);
-    setPets((prev) => [...prev, newPet]);
-    return newPet;
-  };
-
-  const updatePet = async (id: string, petData: Partial<Pet>) => {
-    await api.updatePetInDb(id, petData);
-    setPets((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...petData } : p))
-    );
-  };
-
-  const deletePet = async (id: string) => {
-    await api.deletePetFromDb(id);
-    setPets((prev) => prev.filter((p) => p.id !== id));
   };
 
   const addAppointment = async (
     appointmentData: Omit<Appointment, 'id'>
   ): Promise<Appointment> => {
     const newAppointment = await api.insertAppointment(appointmentData);
-    await refreshData();
+    setAppointments(prev => [...prev.filter(row => row.id !== newAppointment.id), newAppointment]);
     return newAppointment;
   };
 
@@ -321,20 +338,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     id: string,
     appointmentData: Partial<Appointment>
   ) => {
-    await api.updateAppointmentInDb(id, appointmentData);
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, ...appointmentData } : a))
-    );
+    const saved = await api.updateAppointmentInDb(id, appointmentData);
+    setAppointments(previous => previous.map(appointment => appointment.id === id ? saved : appointment));
   };
 
-  const cancelAppointment = async (id: string) => {
-    await api.cancelAppointmentInDb(id);
-    setAppointments((prev) =>
-      prev.map((a) =>
-        a.id === id ? { ...a, status: 'cancelled' as const } : a
-      )
-    );
+  const recordAppointmentCompletedToday = async (id: string) => {
+    const saved = await api.recordAppointmentCompletedToday(id);
+    setAppointments(previous => previous.map(appointment => appointment.id === id ? saved : appointment));
   };
+
+  const cancelAppointment = (id: string) => updateAppointment(id, { status: 'cancelled' });
 
   const deleteAppointment = async (id: string) => {
     await api.deleteAppointmentFromDb(id);
@@ -344,15 +357,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const deleteAppointments = async (ids: string[]) => {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return;
-    await api.deleteAppointmentsFromDb(unique);
-    const remove = new Set(unique);
-    setAppointments((prev) => prev.filter((a) => !remove.has(a.id)));
+    const removed = new Set(await api.deleteAppointmentsFromDb(unique));
+    setAppointments(prev => prev.filter(a => !removed.has(a.id)));
+    if (unique.some(id => !removed.has(id))) {
+      throw new Error(`The database confirmed ${removed.size} of ${unique.length} deletions. Refresh to check the remaining bookings.`);
+    }
   };
 
-  const addUser = async (input: SignUpInput): Promise<User> => {
-    const user = await api.signUpWithEmail(input);
-    setUsers((prev) => [...prev, user]);
-    return user;
+  const removeAppointmentsFromHistory = async (ids: string[]) => {
+    if (currentUser?.role !== 'client') throw new Error('Sign in as a client to remove appointment history.');
+    const ownerId = currentUser.id;
+    const unique = [...new Set(ids)];
+    if (!unique.length) return;
+
+    const hidden = new Set(await api.hideClientAppointmentHistory(ownerId, unique));
+    setAppointments(previous => previous.map(appointment =>
+      appointment.ownerId === ownerId && hidden.has(appointment.id)
+        ? { ...appointment, hiddenFromClient: true }
+        : appointment
+    ));
+    if (unique.some(id => !hidden.has(id))) {
+      throw new Error(`Removed ${hidden.size} of ${unique.length} appointments from your history. Only your completed or cancelled appointments can be removed.`);
+    }
   };
 
   const updateUser = async (id: string, userData: Partial<User>) => {
@@ -365,9 +391,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteUser = async (id: string) => {
-    await api.deleteProfileFromDb(id);
-    setUsers((prev) => prev.filter((u) => u.id !== id));
+  const updateClient = async (id: string, details: Pick<User, 'name' | 'phone'>) => {
+    if (currentUser?.role !== 'admin') throw new Error('Only admins can edit clients.');
+    const saved = await api.updateClientInDb(id, details);
+    setUsers(prev => prev.map(user => user.id === id ? saved : user));
+  };
+
+  const deleteClientAccount = async (id: string) => {
+    if (currentUser?.role !== 'admin' || currentUser.id === id) {
+      throw new Error('Only admins can delete client accounts.');
+    }
+    await api.deleteClientAccountFromDb(id);
+    setUsers(prev => prev.filter(user => user.id !== id));
+  };
+
+  const deleteBarberAccount = async (id: string) => {
+    if (currentUser?.role !== 'admin' || currentUser.id === id) {
+      throw new Error('Only admins can delete barber accounts.');
+    }
+    await api.deleteBarberAccountFromDb(id);
+    setUsers(prev => prev.filter(user => user.id !== id));
+    setBarbers(prev => prev.filter(barber => barber.userId !== id));
   };
 
   const updateService = async (id: string, serviceData: Partial<Service>) => {
@@ -379,7 +423,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addService = async (serviceData: Omit<Service, 'id'>): Promise<Service> => {
     const newService = await api.insertService(serviceData);
-    setServices((prev) => [...prev, newService]);
+    setServices((prev) => [...prev.filter(row => row.id !== newService.id), newService]);
     return newService;
   };
 
@@ -392,7 +436,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     vetData: Omit<Barber, 'id'>
   ): Promise<Barber> => {
     const newBarber = await api.insertBarber(vetData);
-    setBarbers((prev) => [...prev, newBarber]);
+    setBarbers((prev) => [...prev.filter(row => row.id !== newBarber.id), newBarber]);
     return newBarber;
   };
 
@@ -406,26 +450,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     );
   };
 
-  const uploadBarberAvatar = async (barberId: string, file: File) => {
-    const updated = await api.uploadBarberAvatar(barberId, file);
-    setBarbers((prev) =>
-      prev.map((v) => (v.id === barberId ? updated : v))
-    );
-  };
-
-  const removeBarberAvatar = async (barberId: string) => {
-    const updated = await api.removeBarberAvatar(barberId);
-    setBarbers((prev) =>
-      prev.map((v) => (v.id === barberId ? updated : v))
-    );
-  };
-
-  const deleteBarber = async (id: string) => {
-    await api.deleteBarberFromDb(id);
-    setBarbers((prev) => prev.filter((v) => v.id !== id));
-  };
-
-  const ensureMyBarberProfile = async () => {
+  const ensureMyBarberProfile = useCallback(async () => {
     if (!currentUser) return;
     try {
       const profile = await api.ensureProviderAccountReady(currentUser);
@@ -437,47 +462,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('ensureMyBarberProfile:', err);
     }
-  };
+  }, [currentUser, setBarbers]);
 
-  const refreshBarberRecords = async () => {
-    const [profiles, entries] = await Promise.all([
-      api.fetchBarberRecordProfiles(),
-      api.fetchBarberRecordEntries()
-    ]);
-    setBarberRecordProfiles(profiles);
-    setBarberRecordEntries(entries);
-  };
-
-  const addBarberRecordProfile = async (name: string, recordStartDate: string) => {
-    const profile = await api.insertBarberRecordProfile(name, recordStartDate);
-    setBarberRecordProfiles((prev) =>
-      [...prev, profile].sort((a, b) => a.name.localeCompare(b.name))
-    );
+  const addBarberRecordProfile = async (owner: User, startDate: string) => {
+    const profile = await api.insertBarberRecordProfile(owner, startDate);
+    setBarberRecordProfiles(previous => [...previous.filter(item => item.id !== profile.id), profile]);
     return profile;
   };
 
   const deleteBarberRecordProfile = async (id: string) => {
     await api.deleteBarberRecordProfileFromDb(id);
-    setBarberRecordProfiles((prev) => prev.filter((p) => p.id !== id));
-    setBarberRecordEntries((prev) => prev.filter((e) => e.profileId !== id));
+    setBarberRecordProfiles(previous => previous.filter(profile => profile.id !== id));
+    setBarberRecordEntries(previous => previous.filter(entry => entry.profileId !== id));
   };
 
   const addBarberRecordEntry = async (
-    entry: Omit<BarberRecordEntry, 'id' | 'createdAt'>
+    entry: WalkInRecord & Pick<BarberRecordEntry, 'profileId' | 'entryDate'>
   ) => {
     const saved = await api.insertBarberRecordEntry(entry);
-    setBarberRecordEntries((prev) => [saved, ...prev]);
+    setBarberRecordEntries(previous => [saved, ...previous.filter(item => item.id !== saved.id)]);
     return saved;
+  };
+
+  const updateBarberRecordEntry = async (id: string, entry: WalkInRecord) => {
+    const saved = await api.updateBarberRecordEntryInDb(id, entry);
+    setBarberRecordEntries(prev => prev.map(entry => entry.id === id ? saved : entry));
   };
 
   const deleteBarberRecordEntry = async (id: string) => {
     await api.deleteBarberRecordEntryFromDb(id);
     setBarberRecordEntries((prev) => prev.filter((e) => e.id !== id));
-  };
-
-  const refreshAppointmentFeedback = async () => {
-    const data = await api.fetchAppointmentFeedback();
-    setAppointmentFeedback(data);
   };
 
   const submitClientFeedback = async (
@@ -501,7 +515,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rating,
       comment: comment.trim() || undefined
     });
-    setAppointmentFeedback((prev) => [saved, ...prev]);
+    setAppointmentFeedback((prev) => [saved, ...prev.filter(row => row.id !== saved.id)]);
     return saved;
   };
 
@@ -509,7 +523,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     feedback: Omit<AppointmentFeedback, 'id' | 'createdAt'>
   ) => {
     const saved = await api.insertAppointmentFeedback(feedback);
-    setAppointmentFeedback((prev) => [saved, ...prev]);
+    setAppointmentFeedback((prev) => [saved, ...prev.filter(row => row.id !== saved.id)]);
     return saved;
   };
 
@@ -518,10 +532,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAppointmentFeedback((prev) => prev.filter((f) => f.id !== id));
   };
 
+  const myBarber = currentUser?.role === 'provider' ? api.findBarberForUser(barbers, currentUser.id) : undefined;
+  const accountAvatar: AppState['accountAvatar'] = currentUser?.role === 'provider' ? {
+    url: myBarber?.avatarUrl,
+    loading: !myBarber && loading,
+    save: myBarber && (async file => {
+      const updated = file ? await api.uploadBarberAvatar(myBarber.id, file) : await api.removeBarberAvatar(myBarber.id);
+      setBarbers(previous => previous.map(barber =>
+        barber.id === updated.id ? { ...barber, avatarUrl: updated.avatarUrl } : barber
+      ));
+    })
+  } : profileAvatar;
+
   const contextValue: AppState = {
+    stream, recordsStatus, feedbackStatus,
     currentUser,
     users,
-    pets,
     services,
     barbers,
     appointments,
@@ -529,6 +555,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     barberRecordEntries,
     appointmentFeedback,
     loading,
+    loadError,
     authReady,
     isConfigured: isSupabaseConfigured,
     signIn,
@@ -536,31 +563,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signOut,
     changePassword,
     createProvider,
-    addPet,
-    updatePet,
-    deletePet,
     addAppointment,
     updateAppointment,
+    recordAppointmentCompletedToday,
     cancelAppointment,
     deleteAppointment,
     deleteAppointments,
-    addUser,
+    removeAppointmentsFromHistory,
     updateUser,
-    deleteUser,
+    updateClient,
+    deleteClientAccount,
+    deleteBarberAccount,
     updateService,
     addService,
     deleteService,
     addBarber,
     updateBarber,
-    uploadBarberAvatar,
-    removeBarberAvatar,
-    deleteBarber,
-    refreshBarberRecords,
+    accountAvatar,
     addBarberRecordProfile,
     deleteBarberRecordProfile,
     addBarberRecordEntry,
     deleteBarberRecordEntry,
-    refreshAppointmentFeedback,
+    updateBarberRecordEntry,
     submitClientFeedback,
     addAppointmentFeedback,
     deleteAppointmentFeedback,
@@ -570,37 +594,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppContext.Provider value={contextValue}>
-      {!isSupabaseConfigured && <SupabaseConfigBanner />}
       {children}
     </AppContext.Provider>
-  );
-}
-
-function SupabaseConfigBanner() {
-  const isProd =
-    typeof window !== 'undefined' &&
-    !window.location.hostname.includes('localhost') &&
-    !window.location.hostname.includes('127.0.0.1');
-
-  return (
-    <div className="bg-amber-100 border-b border-amber-300 px-4 py-3 text-center text-sm text-amber-900">
-      {isProd ? (
-        <>
-          Supabase is not configured on <strong>Vercel</strong>. Open your project →{' '}
-          <strong>Settings → Environment Variables</strong>, add{' '}
-          <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-          <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> (from Supabase →
-          Settings → API), then <strong>Deployments → Redeploy</strong>.
-        </>
-      ) : (
-        <>
-          Supabase is not configured locally. Copy{' '}
-          <code className="font-mono">.env.example</code> to{' '}
-          <code className="font-mono">.env</code>, add your project URL and anon key,
-          then restart with <code className="font-mono">npm run dev</code>.
-        </>
-      )}
-    </div>
   );
 }
 

@@ -1,16 +1,17 @@
-import { supabase } from '../lib/supabase';
+import type { Database } from '../lib/database.types';
+import { ACTIVE_APPOINTMENT_STATUSES } from '../lib/appointmentStatus';
+import { walkInFields } from '../lib/barberRecords';
+import { validateAvatar } from '../lib/avatar';
+import { barberSignupAuth, supabase } from '../lib/supabase';
 import {
   DEFAULT_BARBER_AVAILABILITY,
-  DEFAULT_LANDING_SERVICE,
   availabilityToLegacyMode,
   isLegacyVetService,
   normalizeAvailabilitySettings,
-  normalizeOffDutyDates,
   type BarberAvailabilitySettings
 } from '../lib/bookingConstants';
 import {
   mapAppointment,
-  mapPet,
   mapProfile,
   mapService,
   mapBarber,
@@ -20,17 +21,19 @@ import {
 } from '../lib/mappers';
 import type {
   Appointment,
-  AppointmentStatus,
   AppointmentFeedback,
   Barber,
   BarberRecordEntry,
+  WalkInRecord,
   BarberRecordProfile,
   CreateProviderInput,
-  Pet,
   Service,
   SignUpInput,
   User
 } from './types';
+
+type Tables = Database['public']['Tables'];
+type BarberUpdate = Tables['barbers']['Update'];
 
 export async function fetchProfile(userId: string): Promise<User | null> {
   const { data, error } = await supabase
@@ -52,60 +55,25 @@ export async function fetchAllProfiles(): Promise<User[]> {
   return (data ?? []).map(mapProfile);
 }
 
-export async function fetchPets(): Promise<Pet[]> {
-  const { data, error } = await supabase.from('pets').select('*');
-  if (error) throw error;
-  return (data ?? []).map(mapPet);
-}
-
 export async function fetchServices(): Promise<Service[]> {
   const { data, error } = await supabase.from('services').select('*');
   if (error) throw error;
-  return (data ?? []).map(mapService);
+  return (data ?? []).map(mapService).filter(service => !isLegacyVetService(service.name));
 }
 
-function isHairCutService(name: string): boolean {
-  const n = name.trim().toLowerCase();
-  return n === 'hair cut' || n === 'haircut';
-}
+type DeletableTable = 'appointments' | 'services' | 'barber_record_profiles' |
+  'barber_record_entries' | 'appointment_feedback';
 
-/** Remove legacy PawBook services; ensure Hair cut exists and is active */
-export async function ensureBarberDefaultServices(
-  services: Service[]
-): Promise<Service[]> {
-  const appointments = await fetchAppointments();
-  const usedServiceIds = new Set(appointments.map((a) => a.serviceId));
-
-  for (const s of services) {
-    if (!isLegacyVetService(s.name)) continue;
-
-    if (!usedServiceIds.has(s.id)) {
-      try {
-        await deleteServiceFromDb(s.id);
-      } catch (err) {
-        console.warn(`Could not delete legacy service "${s.name}":`, err);
-        await updateServiceInDb(s.id, { active: false });
-      }
-    } else {
-      await updateServiceInDb(s.id, { active: false });
-    }
+// RLS can filter out a DELETE without returning an error. Require the deleted ID.
+async function deleteRow(table: DeletableTable, id: string): Promise<void> {
+  const { data, error } = await supabase.from(table).delete().eq('id', id).select('id');
+  if (error?.code === '23503') {
+    throw new Error('This item is still linked to other records. No data was deleted.');
   }
-
-  const refreshed = await fetchServices();
-  let hairCut = refreshed.find((s) => isHairCutService(s.name));
-
-  if (!hairCut) {
-    await insertService({
-      name: DEFAULT_LANDING_SERVICE.name,
-      duration: DEFAULT_LANDING_SERVICE.duration,
-      price: DEFAULT_LANDING_SERVICE.price,
-      active: true
-    });
-  } else if (!hairCut.active) {
-    await updateServiceInDb(hairCut.id, { active: true });
+  if (error) throw new Error(error.message);
+  if (data?.length !== 1 || data[0].id !== id) {
+    throw new Error('Deletion was not confirmed. Refresh the page and check your permissions.');
   }
-
-  return fetchServices();
 }
 
 export async function fetchBarbers(): Promise<Barber[]> {
@@ -114,10 +82,23 @@ export async function fetchBarbers(): Promise<Barber[]> {
   return (data ?? []).map(mapBarber);
 }
 
-export async function fetchAppointments(): Promise<Appointment[]> {
-  const { data, error } = await supabase.from('appointments').select('*');
-  if (error) throw error;
-  return (data ?? []).map(mapAppointment);
+export async function fetchAppointments(signal?: AbortSignal): Promise<Appointment[]> {
+  const pageSize = 500;
+  const appointments: Appointment[] = [];
+  let lastId: string | undefined;
+
+  while (!signal?.aborted) {
+    const query = supabase.from('appointments').select('*').order('id').limit(pageSize);
+    if (lastId) query.gt('id', lastId);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (error) throw error;
+    const rows = data ?? [];
+    appointments.push(...rows.map(mapAppointment));
+    if (rows.length < pageSize) break;
+    lastId = rows[rows.length - 1].id;
+  }
+
+  return appointments;
 }
 
 async function ensureProfileForAuthUser(
@@ -130,7 +111,7 @@ async function ensureProfileForAuthUser(
 
   const name = String(metadata.name ?? '');
   const phone = String(metadata.phone ?? '');
-  const role = (metadata.role as User['role']) ?? 'client';
+  const role = metadata.role === 'provider' ? 'provider' : 'client';
 
   const { data, error } = await supabase
     .from('profiles')
@@ -145,21 +126,14 @@ async function ensureProfileForAuthUser(
   return mapProfile(data);
 }
 
-async function ensureProfileWithRetry(
-  userId: string,
-  email: string,
-  metadata: Record<string, unknown>,
-  attempts = 5
-): Promise<User | null> {
-  for (let i = 0; i < attempts; i++) {
-    const profile = await ensureProfileForAuthUser(userId, email, metadata);
-    if (profile) return profile;
-    await new Promise((resolve) => setTimeout(resolve, 400));
-  }
-  return null;
+type AuthFailure = { message?: string; status?: number; code?: string };
+
+function isAuthRateLimit(error: AuthFailure) {
+  return error.status === 429 || error.code === 'over_email_send_rate_limit' ||
+    error.code === 'over_request_rate_limit' || /rate limit|too many/i.test(error.message ?? '');
 }
 
-function formatAuthError(error: { message?: string; status?: number }): string {
+function formatAuthError(error: AuthFailure): string {
   const msg = error.message ?? 'Authentication failed';
   const lower = msg.toLowerCase();
 
@@ -170,14 +144,17 @@ function formatAuthError(error: { message?: string; status?: number }): string {
       'Fix: Dashboard → Authentication → Sign In / Providers → Email → Enable → Save.'
     ].join('\n');
   }
-  if (lower.includes('rate limit') || lower.includes('too many')) {
-    return [
-      'Supabase email rate limit reached (too many sign-up attempts).',
-      '',
-      '1. Supabase Dashboard → Authentication → Providers → Email',
-      '2. Turn OFF "Confirm email" → Save',
-      '3. Wait about 1 hour, then try again — or use Sign in if you already registered.'
-    ].join('\n');
+  if (isAuthRateLimit(error)) {
+    return 'Please wait a few minutes before trying again.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Open the verification link in your email before signing in. Check your spam folder too.';
+  }
+  if (error.code === 'email_address_not_authorized') {
+    return 'The shop’s email service cannot send to this address yet. Please contact the shop.';
+  }
+  if (lower.includes('sending confirmation email')) {
+    return 'Could not send the verification email. Check your address or contact the shop.';
   }
   if (
     lower.includes('already registered') ||
@@ -215,28 +192,17 @@ export async function signInWithEmail(
   );
 
   if (error) {
-    console.error('signInWithPassword:', error.message);
     throw new Error(formatAuthError(error));
   }
   if (!data.user) return null;
 
   const metadata = data.user.user_metadata ?? {};
-  let profile = await ensureProfileForAuthUser(
+  const profile = await ensureProfileForAuthUser(
     data.user.id,
     data.user.email ?? email,
     metadata
   );
   if (!profile) return null;
-
-  const metaRole = metadata.role as User['role'] | undefined;
-  if (
-    metaRole &&
-    metaRole !== profile.role &&
-    ['client', 'provider', 'admin'].includes(metaRole)
-  ) {
-    await updateProfileInDb(profile.id, { role: metaRole });
-    profile = { ...profile, role: metaRole };
-  }
 
   try {
     return await ensureProviderAccountReady(profile);
@@ -275,102 +241,41 @@ export async function ensureProviderAccountReady(user: User): Promise<User> {
   return profile;
 }
 
-export async function signUpWithEmail(input: SignUpInput): Promise<User> {
+async function registerAccount(input: SignUpInput, role: 'client' | 'provider') {
+  const auth = role === 'provider' ? barberSignupAuth : supabase.auth;
   const email = input.email.trim().toLowerCase();
-
+  const metadata = { name: input.name.trim(), phone: input.phone.trim(), role };
   const { data, error } = await withTimeout(
-    supabase.auth.signUp({
-      email,
-      password: input.password,
-      options: {
-        data: {
-          name: input.name,
-          phone: input.phone,
-          role: input.role
-        }
-      }
-    }),
+    auth.signUp({ email, password: input.password, options: { data: metadata } }),
     15000,
     'Sign up timed out. Check your connection and try again.'
   );
-
-  if (error) {
-    throw new Error(formatAuthError(error));
+  if (error) throw new Error(formatAuthError(error));
+  if (!data.user) throw new Error('Sign up failed. Please try again.');
+  if (data.user.identities?.length === 0) {
+    throw new Error('This email is already registered.');
   }
-  if (!data.user) {
-    throw new Error('Sign up failed. Please try again.');
+  if (role === 'provider' && data.session) {
+    await barberSignupAuth.signOut({ scope: 'local' });
   }
+  return { id: data.user.id, email, metadata, signedIn: !!data.session };
+}
 
-  if (data.user.identities && data.user.identities.length === 0) {
-    throw new Error('This email is already registered. Please sign in instead.');
-  }
-
-  if (!data.session) {
-    throw new Error(
-      'Account created but email confirmation is required. Check your inbox, or disable "Confirm email" under Supabase → Authentication → Email.'
-    );
-  }
-
-  const profile = await ensureProfileWithRetry(data.user.id, email, {
-    name: input.name,
-    phone: input.phone,
-    role: input.role
-  });
-
-  if (!profile) {
-    throw new Error(
-      'Account was created but the profile could not be set up. In Supabase SQL Editor, run supabase/fix-missing-profiles.sql, then try signing in.'
-    );
-  }
-
+export async function signUpWithEmail(input: SignUpInput): Promise<User> {
+  const { id, email, metadata, signedIn } = await registerAccount(input, 'client');
+  if (!signedIn) throw new Error('Please confirm your email before signing in.');
+  const profile = await ensureProfileForAuthUser(id, email, metadata);
+  if (!profile) throw new Error('Your account was created. Please sign in to load your profile.');
   return profile;
 }
 
 export async function createProviderAccount(
   input: CreateProviderInput
 ): Promise<User> {
-  const {
-    data: { session: adminSession }
-  } = await supabase.auth.getSession();
-
-  const email = input.email.trim().toLowerCase();
-
-  const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-    email,
-    password: input.password,
-    options: {
-      data: {
-        name: input.name,
-        phone: input.phone,
-        role: 'provider'
-      }
-    }
-  });
-
-  if (signUpError) throw new Error(formatAuthError(signUpError));
-  if (!signUpData.user) {
-    throw new Error('Could not create barber account.');
-  }
-
-  const userId = signUpData.user.id;
-
-  // Restore admin session before DB writes (barber row requires admin RLS)
-  if (adminSession) {
-    await supabase.auth.setSession({
-      access_token: adminSession.access_token,
-      refresh_token: adminSession.refresh_token
-    });
-  }
-
-  const { error: profileError } = await supabase.from('profiles').upsert({
-    id: userId,
-    email,
-    name: input.name,
-    phone: input.phone,
-    role: 'provider'
-  });
-  if (profileError) {
-    throw new Error(`Profile setup failed: ${profileError.message}`);
+  const { id: userId } = await registerAccount(input, 'provider');
+  const profile = await fetchProfile(userId);
+  if (profile?.role !== 'provider') {
+    throw new Error('Barber account created but the barber profile could not be loaded.');
   }
 
   try {
@@ -380,18 +285,12 @@ export async function createProviderAccount(
         name: input.name,
         specialty: input.specialty || 'Classic Cuts'
       },
-      'upcoming'
+      { ...DEFAULT_BARBER_AVAILABILITY, acceptingBookings: false }
     );
-  } catch (err) {
-    throw new Error(
-      `Barber profile failed: ${err instanceof Error ? err.message : String(err)}`
-    );
+  } catch {
+    throw new Error('Account created, but the barber profile could not be saved. Check the Barbers tab before trying again.');
   }
 
-  const profile = await fetchProfile(userId);
-  if (!profile) {
-    throw new Error('Barber account created but profile could not be loaded.');
-  }
   return profile;
 }
 
@@ -422,54 +321,22 @@ export async function changePasswordForUser(
   if (error) throw new Error(formatAuthError(error));
 }
 
-export async function insertPet(pet: Omit<Pet, 'id'>): Promise<Pet> {
-  const { data, error } = await supabase
-    .from('pets')
-    .insert({
-      owner_id: pet.ownerId,
-      name: pet.name,
-      species: pet.species,
-      breed: pet.breed,
-      age: pet.age,
-      weight: pet.weight,
-      medical_notes: pet.medicalNotes
-    })
-    .select()
-    .single();
-  if (error) throw error;
-  return mapPet(data);
-}
-
-export async function updatePetInDb(
-  id: string,
-  pet: Partial<Pet>
-): Promise<void> {
-  const { error } = await supabase
-    .from('pets')
-    .update({
-      name: pet.name,
-      species: pet.species,
-      breed: pet.breed,
-      age: pet.age,
-      weight: pet.weight,
-      medical_notes: pet.medicalNotes
-    })
-    .eq('id', id);
-  if (error) throw error;
-}
-
-export async function deletePetFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('pets').delete().eq('id', id);
-  if (error) throw error;
-}
-
 export async function insertAppointment(
   appointment: Omit<Appointment, 'id'>
 ): Promise<Appointment> {
+  const conflictMessage = 'You already have an active appointment. View it in My Appointments.';
+  const { data: active, error: checkError } = await supabase
+    .from('appointments')
+    .select('id')
+    .eq('owner_id', appointment.ownerId)
+    .in('status', ACTIVE_APPOINTMENT_STATUSES)
+    .limit(1);
+  if (checkError) throw new Error('Could not check your appointments. Please try again.');
+  if (active?.length) throw new Error(conflictMessage);
+
   const { data, error } = await supabase
     .from('appointments')
     .insert({
-      pet_id: appointment.petId ?? null,
       owner_id: appointment.ownerId,
       service_id: appointment.serviceId,
       barber_id: appointment.barberId,
@@ -482,24 +349,20 @@ export async function insertAppointment(
     .select()
     .single();
 
-  if (error) {
-    const msg = error.message ?? 'Could not save appointment';
-    if (msg.includes('pet_id') || msg.includes('null value')) {
-      throw new Error(
-        'Database still requires pet records. Run supabase/migrations/barber_system_fixes.sql in Supabase SQL Editor, then try again.'
-      );
-    }
-    throw new Error(msg);
+  // A second tab may have booked between the availability check and insert.
+  if (error?.code === '23505' && error.message.includes('appointments_one_active_per_client')) {
+    throw new Error(conflictMessage);
   }
+  if (error?.code === '23P01') throw new Error('This time was just booked. Please choose another time.');
+  if (error) throw new Error(error.message || 'Could not save appointment');
   return mapAppointment(data);
 }
 
 export async function updateAppointmentInDb(
   id: string,
   appointment: Partial<Appointment>
-): Promise<void> {
-  const payload: Record<string, unknown> = {};
-  if (appointment.petId !== undefined) payload.pet_id = appointment.petId;
+): Promise<Appointment> {
+  const payload: Tables['appointments']['Update'] = {};
   if (appointment.serviceId !== undefined) payload.service_id = appointment.serviceId;
   if (appointment.barberId !== undefined) {
     payload.barber_id = appointment.barberId;
@@ -512,31 +375,54 @@ export async function updateAppointmentInDb(
     payload.visit_notes = appointment.visitNotes ?? null;
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('appointments')
     .update(payload)
-    .eq('id', id);
-  if (error) throw error;
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+  if (error?.code === '23P01') throw new Error('That time overlaps another booking. Please choose another time.');
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('The appointment could not be updated. Refresh and try again.');
+  return mapAppointment(data);
 }
 
-export async function cancelAppointmentInDb(id: string): Promise<void> {
-  await updateAppointmentInDb(id, { status: 'cancelled' as AppointmentStatus });
+export async function recordAppointmentCompletedToday(id: string): Promise<Appointment> {
+  const { data, error } = await supabase.from('appointments')
+    .update({ completed_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('status', 'completed')
+    .is('completed_at', null)
+    .select()
+    .maybeSingle();
+  if (error?.code === 'PGRST204' || error?.code === '42703' || (data && !data.completed_at)) {
+    throw new Error('Run the latest add_appointment_completion_time.sql migration in Supabase to record completion dates.');
+  }
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('This appointment could not be updated. It may already have a completion date.');
+  return mapAppointment(data);
 }
 
 export async function deleteAppointmentFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('appointments').delete().eq('id', id);
-  if (error) throw new Error(error.message ?? 'Could not delete appointment');
+  await deleteRow('appointments', id);
 }
 
-export async function deleteAppointmentsFromDb(ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const { error } = await supabase.from('appointments').delete().in('id', ids);
-  if (error) {
-    throw new Error(
-      error.message ??
-        'Could not delete appointments. Run supabase/migrations/add_appointment_delete_policies.sql in Supabase.'
-    );
-  }
+export async function deleteAppointmentsFromDb(ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const { data, error } = await supabase.from('appointments').delete().in('id', ids).select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(row => row.id);
+}
+
+export async function hideClientAppointmentHistory(ownerId: string, ids: string[]): Promise<string[]> {
+  const { data, error } = await supabase.from('appointments')
+    .update({ hidden_from_client: true })
+    .eq('owner_id', ownerId)
+    .in('status', ['completed', 'cancelled'])
+    .in('id', ids)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(row => row.id);
 }
 
 export async function updateProfileInDb(
@@ -555,9 +441,45 @@ export async function updateProfileInDb(
   if (error) throw error;
 }
 
-export async function deleteProfileFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('profiles').delete().eq('id', id);
-  if (error) throw error;
+export async function updateClientInDb(
+  id: string,
+  { name, phone }: Pick<User, 'name' | 'phone'>
+): Promise<User> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ name, phone })
+    .eq('id', id)
+    .eq('role', 'client')
+    .select('*')
+    .single();
+  if (error || !data) {
+    throw new Error('Could not update this client. Refresh the list and try again.');
+  }
+  return mapProfile(data);
+}
+
+export async function deleteClientAccountFromDb(id: string): Promise<void> {
+  const { data, error } = await supabase.rpc('delete_client_account', { client_id: id });
+  if (error?.code === 'PGRST202') {
+    throw new Error('Run the updated supabase/migrations/admin_deletions.sql in Supabase to enable client deletion.');
+  }
+  if (error?.code === '23503') {
+    throw new Error('This client still has linked records. No account was deleted.');
+  }
+  if (error) throw new Error(error.message);
+  if (data !== id) throw new Error('The database did not confirm account deletion.');
+}
+
+export async function deleteBarberAccountFromDb(id: string): Promise<void> {
+  const { data, error } = await supabase.rpc('delete_barber_account', { provider_id: id });
+  if (error?.code === 'PGRST202') {
+    throw new Error('Barber account deletion requires the admin_deletions.sql database migration.');
+  }
+  if (error?.code === '23503') {
+    throw new Error('This barber still has linked records. No account was deleted.');
+  }
+  if (error) throw new Error(error.message);
+  if (data !== id) throw new Error('The database did not confirm account deletion.');
 }
 
 export async function insertService(
@@ -594,8 +516,7 @@ export async function updateServiceInDb(
 }
 
 export async function deleteServiceFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('services').delete().eq('id', id);
-  if (error) throw error;
+  await deleteRow('services', id);
 }
 
 function isUnknownColumnError(error: { message?: string } | null): boolean {
@@ -623,7 +544,7 @@ async function persistBarberAvailability(
   const mode = availabilityToLegacyMode(normalized);
   const schedule = scheduleDbFields(normalized);
 
-  const payloads: Record<string, unknown>[] = [
+  const payloads: BarberUpdate[] = [
     {
       accept_today: accepting,
       accept_upcoming: accepting,
@@ -639,8 +560,13 @@ async function persistBarberAvailability(
     { ...schedule }
   ];
 
+  const [complete, ...legacy] = payloads;
+  const result = await supabase.from('barbers').update(complete).eq('id', id).select().single();
+  if (!result.error) return mapBarber(result.data);
+  if (!isUnknownColumnError(result.error)) throw result.error;
+
   let saved = false;
-  for (const payload of payloads) {
+  for (const payload of legacy) {
     const { error } = await supabase
       .from('barbers')
       .update(payload)
@@ -666,7 +592,7 @@ async function persistBarberAvailability(
 
 function availabilityPayloadVariants(
   settings: BarberAvailabilitySettings
-): Record<string, unknown>[] {
+): BarberUpdate[] {
   const normalized = normalizeAvailabilitySettings(settings);
   const mode = availabilityToLegacyMode(normalized);
   const offDuty = normalized.offDutyDates;
@@ -691,7 +617,7 @@ function availabilityPayloadVariants(
 }
 
 async function insertBarberRecord(
-  base: Record<string, unknown>,
+  base: Tables['barbers']['Insert'],
   availability: BarberAvailabilitySettings = DEFAULT_BARBER_AVAILABILITY
 ): Promise<Barber> {
   let lastError: { message?: string } | null = null;
@@ -710,7 +636,7 @@ async function insertBarberRecord(
 
 async function patchBarberRecord(
   id: string,
-  base: Record<string, unknown>,
+  base: BarberUpdate,
   availability?: BarberAvailabilitySettings
 ): Promise<Barber> {
   if (Object.keys(base).length > 0) {
@@ -734,7 +660,7 @@ async function patchBarberRecord(
 export async function insertBarber(
   vet: Omit<Barber, 'id'>
 ): Promise<Barber> {
-  const base: Record<string, unknown> = {
+  const base: Tables['barbers']['Insert'] = {
     name: vet.name,
     specialty: vet.specialty
   };
@@ -745,16 +671,11 @@ export async function insertBarber(
   );
 }
 
-export async function deleteBarberFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('barbers').delete().eq('id', id);
-  if (error) throw error;
-}
-
 export async function updateBarberInDb(
   id: string,
   updates: Partial<Pick<Barber, 'availability' | 'specialty' | 'name' | 'avatarUrl'>>
 ): Promise<Barber> {
-  const base: Record<string, unknown> = {};
+  const base: BarberUpdate = {};
   if (updates.specialty !== undefined) base.specialty = updates.specialty;
   if (updates.name !== undefined) base.name = updates.name;
   if (updates.avatarUrl !== undefined) base.avatar_url = updates.avatarUrl;
@@ -762,9 +683,6 @@ export async function updateBarberInDb(
 }
 
 const BARBER_AVATAR_BUCKET = 'barber-avatars';
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-
 function avatarExtension(file: File): string {
   const map: Record<string, string> = {
     'image/jpeg': 'jpg',
@@ -775,20 +693,8 @@ function avatarExtension(file: File): string {
   return map[file.type] ?? 'jpg';
 }
 
-export async function uploadBarberAvatar(
-  barberId: string,
-  file: File
-): Promise<Barber> {
-  if (!AVATAR_MIME_TYPES.includes(file.type)) {
-    throw new Error('Use JPG, PNG, WebP, or GIF.');
-  }
-  if (file.size > AVATAR_MAX_BYTES) {
-    throw new Error('Image must be 2 MB or smaller.');
-  }
-
-  const ext = avatarExtension(file);
-  const path = `${barberId}/avatar.${ext}`;
-
+async function uploadAvatarFile(path: string, file: File): Promise<string> {
+  validateAvatar(file);
   const { error: uploadError } = await supabase.storage
     .from(BARBER_AVATAR_BUCKET)
     .upload(path, file, { upsert: true, contentType: file.type });
@@ -805,7 +711,39 @@ export async function uploadBarberAvatar(
     .from(BARBER_AVATAR_BUCKET)
     .getPublicUrl(path);
 
-  const avatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+  return `${urlData.publicUrl}?t=${Date.now()}`;
+}
+
+// Admin and customer photos use account IDs, separate from the barber ID folders.
+// Keeping the key constant also replaces the old photo when its format changes.
+export async function fetchProfileAvatar(userId: string): Promise<string | null> {
+  const folder = `profiles/${userId}`;
+  const bucket = supabase.storage.from(BARBER_AVATAR_BUCKET);
+  const { data, error } = await bucket.list(folder, { search: 'avatar' });
+  if (error) throw new Error(error.message);
+  const avatar = data.find(item => item.name === 'avatar');
+  if (!avatar) return null;
+  const { data: url } = bucket.getPublicUrl(`${folder}/avatar`);
+  return `${url.publicUrl}?t=${encodeURIComponent(avatar.updated_at ?? Date.now())}`;
+}
+
+export async function saveProfileAvatar(userId: string, file: File | null): Promise<string | null> {
+  const path = `profiles/${userId}/avatar`;
+  if (file) return uploadAvatarFile(path, file);
+
+  const { data, error } = await supabase.storage.from(BARBER_AVATAR_BUCKET).remove([path]);
+  if (error) throw new Error(error.message);
+  if (!data?.length && await fetchProfileAvatar(userId)) {
+    throw new Error('Could not remove the profile picture.');
+  }
+  return null;
+}
+
+export async function uploadBarberAvatar(
+  barberId: string,
+  file: File
+): Promise<Barber> {
+  const avatarUrl = await uploadAvatarFile(`${barberId}/avatar.${avatarExtension(file)}`, file);
   return updateBarberInDb(barberId, { avatarUrl });
 }
 
@@ -905,11 +843,12 @@ export async function ensureBarberProfileForProvider(user: User): Promise<Barber
   );
 }
 
-export async function fetchBarberRecordProfiles(): Promise<BarberRecordProfile[]> {
-  const { data, error } = await supabase
+export async function fetchBarberRecordProfiles(signal?: AbortSignal): Promise<BarberRecordProfile[]> {
+  const query = supabase
     .from('barber_record_profiles')
     .select('*')
     .order('name');
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
   if (error) {
     throw new Error(
       error.message ??
@@ -919,60 +858,79 @@ export async function fetchBarberRecordProfiles(): Promise<BarberRecordProfile[]
   return (data ?? []).map(mapBarberRecordProfile);
 }
 
-export async function fetchBarberRecordEntries(): Promise<BarberRecordEntry[]> {
-  const { data, error } = await supabase
-    .from('barber_record_entries')
-    .select('*')
-    .order('entry_date', { ascending: false });
-  if (error) throw new Error(error.message ?? 'Could not load record entries.');
-  return (data ?? []).map(mapBarberRecordEntry);
-}
-
-export async function insertBarberRecordProfile(
-  name: string,
-  recordStartDate: string
-): Promise<BarberRecordProfile> {
-  const { data, error } = await supabase
-    .from('barber_record_profiles')
-    .insert({ name: name.trim(), record_start_date: recordStartDate })
+export async function insertBarberRecordProfile(owner: User, startDate: string): Promise<BarberRecordProfile> {
+  const { data, error } = await supabase.from('barber_record_profiles')
+    .insert({ owner_id: owner.id, name: owner.name.trim() || 'Barber', record_start_date: startDate })
     .select()
     .single();
-  if (error || !data) throw new Error(error?.message ?? 'Could not create barber record.');
+  if (error?.code === '23505') throw new Error('This barber is already on the records list.');
+  if (error || !data) throw new Error(error?.message ?? 'Could not add the barber to records.');
   return mapBarberRecordProfile(data);
 }
 
-export async function deleteBarberRecordProfileFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('barber_record_profiles').delete().eq('id', id);
-  if (error) throw error;
+export function deleteBarberRecordProfileFromDb(id: string): Promise<void> {
+  return deleteRow('barber_record_profiles', id);
 }
 
+export async function fetchBarberRecordEntries(signal?: AbortSignal): Promise<BarberRecordEntry[]> {
+  // Fetch the full history even when the server caps the number of rows per response.
+  const entries: BarberRecordEntry[] = [];
+  const pageSize = 500;
+  let afterId: string | undefined;
+  while (!signal?.aborted) {
+    let query = supabase.from('barber_record_entries').select('*').order('id').limit(pageSize);
+    if (afterId) query = query.gt('id', afterId);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (error) throw new Error(error.message);
+    if (!data.length) break;
+    entries.push(...data.map(mapBarberRecordEntry));
+    afterId = data[data.length - 1].id;
+  }
+  return entries;
+}
+
+const barberIncomeMigrationMessage =
+  'Run supabase/migrations/add_barber_record_income.sql in Supabase to save income amounts.';
+
 export async function insertBarberRecordEntry(
-  entry: Omit<BarberRecordEntry, 'id' | 'createdAt'>
+  entry: WalkInRecord & Pick<BarberRecordEntry, 'profileId' | 'entryDate'>
 ): Promise<BarberRecordEntry> {
   const { data, error } = await supabase
     .from('barber_record_entries')
     .insert({
       profile_id: entry.profileId,
       entry_date: entry.entryDate,
-      walk_in_clients: entry.walkInClients,
-      online_clients: entry.onlineClients,
-      notes: entry.notes ?? null
+      ...walkInFields(entry)
     })
     .select()
     .single();
   if (error || !data) {
+    if (isUnknownColumnError(error)) throw new Error(barberIncomeMigrationMessage);
     const msg = error?.message ?? 'Could not save daily record.';
-    if (msg.includes('unique') || msg.includes('duplicate')) {
-      throw new Error('A record for that date already exists. Delete it first or pick another date.');
+    if (error?.code === '23505') {
+      throw new Error('A record for that date already exists. Open it to edit the totals.');
     }
     throw new Error(msg);
   }
   return mapBarberRecordEntry(data);
 }
 
+export async function updateBarberRecordEntryInDb(
+  id: string, entry: WalkInRecord
+): Promise<BarberRecordEntry> {
+  const { data, error } = await supabase
+    .from('barber_record_entries')
+    .update(walkInFields(entry))
+    .eq('id', id)
+    .select()
+    .single();
+  if (isUnknownColumnError(error)) throw new Error(barberIncomeMigrationMessage);
+  if (error || !data) throw new Error(error?.message ?? 'Could not update the daily record.');
+  return mapBarberRecordEntry(data);
+}
+
 export async function deleteBarberRecordEntryFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('barber_record_entries').delete().eq('id', id);
-  if (error) throw error;
+  await deleteRow('barber_record_entries', id);
 }
 
 export async function fetchAppointmentFeedback(): Promise<AppointmentFeedback[]> {
@@ -1016,6 +974,5 @@ export async function insertAppointmentFeedback(
 }
 
 export async function deleteAppointmentFeedbackFromDb(id: string): Promise<void> {
-  const { error } = await supabase.from('appointment_feedback').delete().eq('id', id);
-  if (error) throw error;
+  await deleteRow('appointment_feedback', id);
 }

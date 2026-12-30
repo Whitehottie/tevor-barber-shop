@@ -1,0 +1,115 @@
+.admin-notifications { position: relative; }
+.admin-notifications summary { display: grid; position: relative; }
+.admin-notifications[open] summary { background: #fff5d6; }
+.admin-notifications summary span {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  background: var(--admin-gold);
+  color: #291b00;
+  border: 1px solid white;
+  border-radius: 1rem;
+  padding: 0 0.25rem;
+  min-width: 1.125rem;
+  text-align: center;
+  font: 700 0.6875rem/1rem Inter, sans-serif;
+}
+.admin-topbar .inbox-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 12px 36px #0f172a24;
+  color: var(--admin-ink);
+  font-size: 0.875rem;
+}
+.admin-notifications .inbox-panel {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  width: min(24rem, 100vw - 1.5rem);
+  max-height: min(35rem, 100dvh - 6rem);
+}
+.admin-topbar .inbox-history:not([open]) { display: none; }
+.inbox-history {
+  margin: auto;
+  width: min(34rem, 100vw - 1.5rem);
+  max-height: 85dvh;
+  padding: 0;
+}
+.inbox-history::backdrop { background: #0f172a70; backdrop-filter: blur(3px); }
+.inbox-panel svg { width: 1.0625rem; height: 1.0625rem; flex: none; }
+.inbox-header, .inbox-paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  padding: 0.625rem 1rem;
+}
+.inbox-header { border-bottom: 1px solid #e2e8f0; min-height: 3.25rem; }
+.inbox-header > div { margin-right: auto; }
+.inbox-header strong { font-size: 1rem; }
+.inbox-header p, .inbox-time { font-size: 0.75rem; color: #64748b; }
+.inbox-panel button:disabled { opacity: 0.5; }
+.inbox-action, .inbox-link, .inbox-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  color: #914600;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  min-height: 2.125rem;
+}
+.inbox-action:hover, .inbox-link:hover { text-decoration: underline; }
+.inbox-link, .inbox-paging { border-top: 1px solid #e2e8f0; min-height: 2.875rem; justify-content: center; }
+.inbox-icon { width: 2.125rem; flex: none; border-radius: 0.5rem; color: #475569; }
+.inbox-icon:hover { background: #ffedbb; color: #814000; }
+.inbox-items { overflow: auto; overscroll-behavior: contain; }
+.inbox-items li { display: flex; align-items: center; padding-right: 0.625rem; }
+.inbox-items li + li { border-top: 1px solid #edf0f3; }
+.inbox-items li.is-unread { background: #fffbef; }
+.inbox-items li:hover { background: #f5f7fa; }
+.inbox-items a {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  padding: 0.75rem 0.375rem 0.75rem 1rem;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.admin-shell .inbox-panel :is(a, button):focus-visible { outline-offset: -3px; }
+.inbox-items strong { font-weight: 500; }
+.inbox-items .is-unread strong { font-weight: 700; }
+.inbox-items .is-unread strong::after {
+  display: inline-block;
+  content: '';
+  background: #e88a00;
+  border-radius: 50%;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin: 0 0 0.08rem 0.45rem;
+}
+.inbox-message { display: block; font-size: 0.8125rem; margin: 0.1875rem 0; color: #475569; }
+.inbox-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  background: #ffedbc;
+  color: #8e4800;
+  border-radius: 50%;
+}
+.inbox-symbol:is([data-kind="confirmed"], [data-kind="completed"]) { background: #d1fae5; color: #047857; }
+.inbox-symbol[data-kind="cancelled"] { background: #fee2e2; color: #b91c1c; }
+.inbox-symbol:is([data-kind="client"], [data-kind="booked"]) { background: #dbeafe; color: #1d4ed8; }
+.inbox-empty { text-align: center; padding: 2rem 1rem; color: #475569; }
+.inbox-empty svg { margin: 0 auto 0.75rem; color: #94a3b8; width: 1.625rem; height: 1.625rem; }
+.inbox-empty strong { color: #1e293b; }
+.inbox-error { padding: 0.75rem 1rem; font-size: 0.8125rem; color: #991b1b; background: #fef2f2; }
+.inbox-error button { text-decoration: underline; }
+@media (max-width: 380px) {
+  .inbox-header { padding-inline: 0.75rem; }
+  .inbox-action svg { display: none; }
+  .inbox-items a { gap: 0.5rem; padding-left: 0.75rem; }
+}

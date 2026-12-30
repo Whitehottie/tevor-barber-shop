@@ -1,128 +1,97 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useApp } from '../../data/store';
-import { isActiveAppointment } from '../../lib/appointmentStatus';
-import { CalendarIcon, ClockIcon, PlusCircleIcon, ScissorsIcon } from 'lucide-react';
+import { compareAppointmentsByDateTime, isActiveAppointment } from '../../lib/appointmentStatus';
+import { ArrowRight, Calendar, CalendarPlus, Clock, Scissors } from 'lucide-react';
 
 export function ClientDashboard() {
   const { currentUser, appointments, services, barbers } = useApp();
-  const userAppointments = appointments
-    .filter((a) => a.ownerId === currentUser?.id)
-    .sort(
-      (a, b) =>
-        new Date(`${a.date}T${a.time}`).getTime() -
-        new Date(`${b.date}T${b.time}`).getTime()
-    );
-  const upcomingAppointments = userAppointments.filter((a) =>
-    isActiveAppointment(a.status)
-  );
+  const upcomingAppointments = appointments
+    .filter((a) => a.ownerId === currentUser?.id && isActiveAppointment(a.status))
+    .sort(compareAppointmentsByDateTime);
+  const [next] = upcomingAppointments;
+  const nextDate = next && new Date(`${next.date}T12:00:00`);
+  const service = next && services.find((s) => s.id === next.serviceId);
+  const barber = next && barbers.find((b) => b.id === next.barberId);
+  const name = currentUser?.name.trim();
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">
-          Welcome, {currentUser?.name}!
-        </h1>
-        <p className="text-gray-600 mt-2">
-          Book your next cut and manage your appointments.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-amber-500">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-gray-900">Quick Actions</h2>
-            <PlusCircleIcon className="h-6 w-6 text-amber-500" />
+      className="admin-dashboard [overflow-wrap:anywhere]">
+      <div className="grid gap-[var(--admin-gap)] min-[880px]:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+        <section className="admin-panel flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-900">
+              <Scissors aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <h2>{name ? `Welcome, ${name}!` : 'Welcome!'}</h2>
+              <p className="text-slate-600">
+                {next ? 'You already have an active appointment.' : 'Choose a barber and time.'}
+              </p>
+            </div>
           </div>
-          <Link
-            to="/client/book"
-            className="block w-full text-center bg-amber-500 text-white px-4 py-3 rounded-lg hover:bg-amber-600 transition font-medium">
-            Book Appointment
-          </Link>
-        </div>
+          {!next && (
+            <Link
+              to="/client/book"
+              className="inline-flex min-h-[var(--admin-control)] shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--admin-gold)] px-4 py-2 font-semibold hover:bg-amber-500">
+              <CalendarPlus size={18} aria-hidden="true" />
+              Book Appointment
+            </Link>
+          )}
+        </section>
 
-        <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-amber-500">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-gray-900">Upcoming Visits</h2>
-            <CalendarIcon className="h-6 w-6 text-amber-500" />
-          </div>
-          <div className="text-3xl font-bold text-gray-900 mb-2">
+        <Link to="/client/appointments"
+          className="admin-panel group flex items-center gap-3 p-4 hover:border-amber-400 xl:gap-4 xl:px-5">
+          <span className="grid h-12 min-w-12 shrink-0 place-items-center rounded-xl bg-amber-100 px-2 text-2xl font-bold tabular-nums text-amber-900">
             {upcomingAppointments.length}
+          </span>
+          <div className="space-y-1">
+            <h2>My Appointments</h2>
+            <span className="flex items-center gap-1.5 font-medium text-amber-800 group-hover:underline">
+              View All <ArrowRight size={16} aria-hidden="true" />
+            </span>
           </div>
-          <p className="text-gray-600 mb-4">Scheduled appointments</p>
-          <Link
-            to="/client/appointments"
-            className="text-amber-500 hover:text-amber-600 text-sm font-medium">
-            View Schedule →
-          </Link>
-        </div>
+        </Link>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-200">
-        <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Next Upcoming Appointment
-          </h2>
-          <Link
-            to="/client/appointments"
-            className="text-sm text-amber-500 hover:text-amber-600 font-medium">
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 p-4 sm:px-5">
+          <h2>Next Appointment</h2>
+          <Link to="/client/appointments" className="shrink-0 font-medium text-amber-800 hover:underline">
             View All
           </Link>
         </div>
-        <div className="p-6">
-          {upcomingAppointments.length > 0 ? (
-            <div className="flex items-start space-x-4">
-              <div className="bg-amber-100 rounded-lg p-4 text-center min-w-[100px]">
-                <div className="text-sm text-amber-600 font-semibold uppercase">
-                  {new Date(upcomingAppointments[0].date).toLocaleDateString(
-                    'en-US',
-                    { month: 'short' }
-                  )}
+        <div className="p-4 sm:p-5">
+          {nextDate ? (
+            <div className="flex items-center gap-4">
+              <time dateTime={next.date} className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-amber-100 font-bold text-amber-900">
+                <span className="text-xs uppercase">{nextDate.toLocaleDateString('en-US', { month: 'short' })}</span>
+                <span className="text-xl leading-none">{nextDate.getDate()}</span>
+              </time>
+              <div className="min-w-0 space-y-1">
+                <h3 className="font-semibold">{service?.name || 'Appointment'}</h3>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
+                  {barber && <p>with {barber.name}</p>}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock size={15} aria-hidden="true" />{next.time}
+                  </span>
                 </div>
-                <div className="text-2xl font-bold text-amber-600">
-                  {new Date(upcomingAppointments[0].date).getDate()}
-                </div>
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">
-                  {
-                    services.find(
-                      (s) => s.id === upcomingAppointments[0].serviceId
-                    )?.name
-                  }
-                </h3>
-                <p className="text-gray-600 flex items-center mt-1">
-                  <ScissorsIcon className="h-4 w-4 mr-1" />
-                  with{' '}
-                  {
-                    barbers.find(
-                      (v) => v.id === upcomingAppointments[0].barberId
-                    )?.name
-                  }
-                </p>
-                <p className="text-gray-600 flex items-center mt-1">
-                  <ClockIcon className="h-4 w-4 mr-1" />
-                  {upcomingAppointments[0].time}
-                </p>
               </div>
             </div>
           ) : (
-            <div className="text-center py-8 text-gray-500">
-              <CalendarIcon className="h-12 w-12 mx-auto text-gray-300 mb-3" />
+            <div className="py-8 text-center text-gray-500">
+              <Calendar className="mx-auto mb-3 h-12 w-12 text-gray-300" aria-hidden="true" />
               <p>No upcoming appointments.</p>
-              <Link
-                to="/client/book"
-                className="text-amber-500 hover:text-amber-600 font-medium mt-2 inline-block">
+              <Link to="/client/book" className="mt-2 inline-block font-medium text-amber-800 hover:underline">
                 Book one now
               </Link>
             </div>
           )}
         </div>
-      </div>
+      </section>
     </motion.div>
   );
 }

@@ -1,0 +1,3 @@
+[functions.signup-otp]
+# Client signup starts before the user has a session. The admin action validates its own JWT.
+verify_jwt = false

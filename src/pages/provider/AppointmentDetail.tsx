@@ -1,233 +1,131 @@
-import React, { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useId } from 'react';
+import { useParams } from 'react-router-dom';
+import { CalendarDays, UserIcon } from 'lucide-react';
+import { useFeedback } from '../../components/ActionFeedback';
 import { useApp } from '../../data/store';
+import type { Appointment } from '../../data/types';
+import { getLocalDateString } from '../../lib/bookingConstants';
 import {
   canBarberCheckIn,
   getAppointmentStatusBadgeClass,
   getAppointmentStatusLabel,
   needsBarberConfirmation
 } from '../../lib/appointmentStatus';
-import {
-  ArrowLeftIcon,
-  UserIcon,
-  ClockIcon,
-  FileTextIcon,
-  HistoryIcon,
-  ScissorsIcon
-} from 'lucide-react';
+import { bookingDate, bookingTime } from '../admin/dashboardUtils';
 
 export function AppointmentDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { appointments, users, services, updateAppointment } = useApp();
-  const appointment = appointments.find((a) => a.id === id);
-  const [visitNotes, setVisitNotes] = useState(appointment?.visitNotes || '');
-  const [isSaving, setIsSaving] = useState(false);
+  const { appointments, loading, appointmentFeedback } = useApp();
+  const appointment = appointments.find(item => item.id === id);
+  const review = appointmentFeedback.find(item => item.appointmentId === id);
 
   if (!appointment) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-12 text-center">
-        <h2 className="text-2xl font-bold text-gray-900">Appointment not found</h2>
-        <button
-          onClick={() => navigate('/provider/dashboard')}
-          className="mt-4 text-blue-600 hover:underline">
-          Return to Dashboard
-        </button>
-      </div>
+      <p className="admin-panel p-5 text-center text-slate-600" role="status">
+        {loading ? 'Loading appointment…' : 'Appointment not found.'}
+      </p>
     );
   }
 
-  const owner = users.find((u) => u.id === appointment.ownerId);
-  const service = services.find((s) => s.id === appointment.serviceId);
-  const clientHistory = appointments
-    .filter(
-      (a) =>
-        a.ownerId === appointment.ownerId &&
-        a.status === 'completed' &&
-        a.id !== appointment.id
-    )
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  return <div className="admin-panel">
+    <AppointmentDetailsCard appointment={appointment} />
+    {review && <section className="border-t border-slate-200 p-4 sm:p-5">
+      <h2>Client feedback <span className="ml-2 text-amber-800">★ {review.rating}/5</span></h2>
+      {review.comment && <p className="mt-2 whitespace-pre-wrap break-words text-slate-700">{review.comment}</p>}
+    </section>}
+  </div>;
+}
 
-  const handleSaveNotes = () => {
-    setIsSaving(true);
-    setTimeout(() => {
-      updateAppointment(appointment.id, { visitNotes });
-      setIsSaving(false);
-    }, 500);
-  };
+export function AppointmentDetailsCard({ appointment }: { appointment: Appointment }) {
+  const { run, confirmAction } = useFeedback();
+  const { users, services, updateAppointment, recordAppointmentCompletedToday } = useApp();
+  const clientHeading = useId();
+  const summaryHeading = useId();
+  const owner = users.find(user => user.id === appointment.ownerId);
+  const service = services.find(item => item.id === appointment.serviceId);
+  const { status, date, time, notes, completedAt } = appointment;
+  const action = needsBarberConfirmation(status)
+    ? { label: 'Confirm', status: 'confirmed' as const, message: 'Appointment confirmed.' }
+    : canBarberCheckIn(status)
+      ? { label: 'Check in', status: 'checked-in' as const, message: 'Client checked in.' }
+      : status === 'checked-in'
+        ? { label: 'Done Session', status: 'completed' as const, message: 'Appointment completed.' }
+        : null;
+  const fields = 'grid grid-cols-[6rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2.5 self-start [&>dt]:text-slate-600 [&>dd]:font-medium';
+  const column = 'min-w-0 p-4 sm:p-5 md:row-span-2 md:grid md:grid-rows-subgrid';
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-6">
-        <Link
-          to="/provider/dashboard"
-          className="flex items-center text-gray-500 hover:text-blue-600 transition mb-4 w-fit">
-          <ArrowLeftIcon className="h-4 w-4 mr-1" />
-          Back to Schedule
-        </Link>
-        <div className="flex flex-col md:flex-row md:items-center justify-between">
-          <h1 className="text-3xl font-bold text-gray-900">Appointment Details</h1>
-          <div className="mt-4 md:mt-0 flex space-x-3">
-            {needsBarberConfirmation(appointment.status) && (
-              <button
-                onClick={() =>
-                  updateAppointment(appointment.id, { status: 'confirmed' })
-                }
-                className="bg-green-50 text-green-600 px-4 py-2 rounded-lg font-medium hover:bg-green-100 transition">
-                Confirm for client
-              </button>
-            )}
-            {canBarberCheckIn(appointment.status) && (
-              <button
-                onClick={() =>
-                  updateAppointment(appointment.id, { status: 'checked-in' })
-                }
-                className="bg-blue-50 text-blue-600 px-4 py-2 rounded-lg font-medium hover:bg-blue-100 transition">
-                Check In Client
-              </button>
-            )}
-            {appointment.status === 'checked-in' && (
-              <button
-                onClick={() =>
-                  updateAppointment(appointment.id, { status: 'completed' })
-                }
-                className="bg-green-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-600 transition">
-                Complete Appointment
-              </button>
-            )}
-            <span
-              className={`px-4 py-2 rounded-lg font-medium text-sm flex items-center ${getAppointmentStatusBadgeClass(appointment.status)}`}>
-              {getAppointmentStatusLabel(appointment.status)}
+    <div className="grid divide-y divide-slate-200 [overflow-wrap:anywhere] md:grid-cols-2 md:divide-x md:divide-y-0">
+      <section className={column} aria-labelledby={clientHeading}>
+        <div className="mb-3 flex min-h-9 items-center gap-2">
+          <UserIcon size={18} className="shrink-0 text-amber-700" aria-hidden="true" />
+          <h2 id={clientHeading}>Client Information</h2>
+        </div>
+        <dl className={fields}>
+          <dt>Name</dt>
+          <dd>{owner?.name || 'Unavailable'}</dd>
+          <dt>Phone</dt>
+          <dd>{owner?.phone || 'Unavailable'}</dd>
+          <dt>Email</dt>
+          <dd>{owner?.email || 'Unavailable'}</dd>
+        </dl>
+      </section>
+
+      <section className={column} aria-labelledby={summaryHeading}>
+        <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarDays size={18} className="shrink-0 text-amber-700" aria-hidden="true" />
+            <h2 id={summaryHeading}>Appointment Summary</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${getAppointmentStatusBadgeClass(status)}`}>
+              {getAppointmentStatusLabel(status)}
             </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="bg-amber-50 px-6 py-4 border-b border-amber-100 flex items-center">
-              <UserIcon className="h-5 w-5 text-amber-600 mr-2" />
-              <h2 className="text-lg font-semibold text-amber-900">
-                Client Information
-              </h2>
-            </div>
-            <div className="p-6">
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Name:</span>
-                  <span className="font-semibold text-gray-900">{owner?.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Phone:</span>
-                  <span className="font-semibold text-gray-900">{owner?.phone}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Email:</span>
-                  <span className="font-semibold text-gray-900">{owner?.email}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="bg-amber-50 px-6 py-4 border-b border-amber-100 flex items-center justify-between">
-              <div className="flex items-center">
-                <FileTextIcon className="h-5 w-5 text-amber-600 mr-2" />
-                <h2 className="text-lg font-semibold text-amber-900">Service Notes</h2>
-              </div>
-              <button
-                onClick={handleSaveNotes}
-                disabled={isSaving}
-                className="text-sm bg-amber-600 text-white px-3 py-1 rounded hover:bg-amber-700 transition disabled:opacity-50">
-                {isSaving ? 'Saving...' : 'Save Notes'}
+            {action && (
+              <button type="button" className="booking-primary min-h-9 px-3"
+                onClick={() => run(() => updateAppointment(appointment.id, { status: action.status }), action.message)}>
+                {action.label}
               </button>
-            </div>
-            <div className="p-6">
-              <textarea
-                value={visitNotes}
-                onChange={(e) => setVisitNotes(e.target.value)}
-                rows={6}
-                placeholder="Record cut details, products used, and follow-up recommendations..."
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Appointment Summary
-            </h2>
-            <div className="space-y-4">
-              <div className="flex items-start">
-                <ClockIcon className="h-5 w-5 text-gray-400 mt-0.5 mr-3" />
-                <div>
-                  <p className="text-sm text-gray-500">Date & Time</p>
-                  <p className="font-semibold text-gray-900">
-                    {new Date(appointment.date).toLocaleDateString()} at{' '}
-                    {appointment.time}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start">
-                <ScissorsIcon className="h-5 w-5 text-gray-400 mt-0.5 mr-3" />
-                <div>
-                  <p className="text-sm text-gray-500">Service</p>
-                  <p className="font-semibold text-gray-900">{service?.name}</p>
-                </div>
-              </div>
-              {appointment.notes && (
-                <div className="pt-4 border-t border-gray-100">
-                  <p className="text-sm text-gray-500 mb-1">Client Notes</p>
-                  <p className="text-sm text-gray-700 italic">
-                    &ldquo;{appointment.notes}&rdquo;
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center mb-4">
-              <HistoryIcon className="h-5 w-5 text-gray-400 mr-2" />
-              <h2 className="text-lg font-semibold text-gray-900">Visit History</h2>
-            </div>
-            {clientHistory.length > 0 ? (
-              <div className="space-y-3">
-                {clientHistory.map((history) => (
-                  <div
-                    key={history.id}
-                    className="bg-gray-50 p-3 rounded border border-gray-100">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-semibold text-sm text-gray-900">
-                        {services.find((s) => s.id === history.serviceId)?.name}
-                      </span>
-                      <span className="text-xs text-gray-500">
-                        {new Date(history.date).toLocaleDateString()}
-                      </span>
-                    </div>
-                    {history.visitNotes && (
-                      <p className="text-xs text-gray-600 line-clamp-2">
-                        {history.visitNotes}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-gray-500 text-center py-4">
-                No previous visit history.
-              </p>
             )}
           </div>
         </div>
-      </div>
-    </motion.div>
+        <dl className={fields}>
+          <dt>Date &amp; time</dt>
+          <dd><time dateTime={date}>{bookingDate(date)}</time> · {bookingTime(time)}</dd>
+          <dt>Service</dt>
+          <dd>{service?.name || 'Unavailable'}</dd>
+          {status === 'completed' && (
+            <>
+              <dt>Completed on</dt>
+              <dd>
+                {completedAt ? (
+                  <time dateTime={completedAt}>{bookingDate(getLocalDateString(new Date(completedAt)))}</time>
+                ) : (
+                  <>
+                    <span className="block">Date not recorded</span>
+                    <button type="button" className="mt-1 rounded-md text-left text-sm font-semibold text-amber-800 hover:underline"
+                      onClick={() => confirmAction({
+                        title: 'Record as completed today?',
+                        message: 'Confirm this session was completed today. Its service price will be included in today’s income.',
+                        label: 'Record completion date',
+                        action: () => recordAppointmentCompletedToday(appointment.id),
+                        success: 'Completion date recorded.'
+                      })}>
+                      Record as completed today
+                    </button>
+                  </>
+                )}
+              </dd>
+            </>
+          )}
+          {notes?.trim() && (
+            <>
+              <dt>Client notes</dt>
+              <dd className="whitespace-pre-wrap">{notes}</dd>
+            </>
+          )}
+        </dl>
+      </section>
+    </div>
   );
 }

@@ -1,130 +1,145 @@
-import React from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useApp } from '../data/store';
 import { BRAND_NAME } from '../lib/bookingConstants';
-import {
-  ScissorsIcon,
-  HomeIcon,
-  CalendarIcon,
-  UsersIcon,
-  SettingsIcon,
-  ActivityIcon,
-  ClipboardListIcon,
-  MessageSquareIcon
-} from 'lucide-react';
-import { settingsPathForRole } from '../lib/routing';
+import { MenuIcon, XIcon, ScissorsIcon } from 'lucide-react';
+
+const landingNavLinks = [
+  { id: 'home', label: 'Home' },
+  { id: 'features', label: 'Features' },
+  { id: 'services', label: 'Services' },
+  { id: 'for-the-shop', label: 'Shop' },
+  { id: 'how-it-works', label: 'How it works' },
+  { id: 'reviews', label: 'Reviews' }
+];
 
 export function Navbar() {
-  const { currentUser } = useApp();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeLandingSection, setActiveLandingSection] = useState('home');
 
-  if (!currentUser) {
-    return (
-      <nav className="bg-stone-950 border-b border-stone-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center space-x-2">
-              <ScissorsIcon className="h-8 w-8 text-amber-400" />
-              <span className="text-xl font-bold text-white">{BRAND_NAME}</span>
-            </Link>
-            <div className="flex items-center space-x-4">
-              <Link
-                to="/signin"
-                className="text-stone-300 hover:text-amber-400 font-medium">
-                Sign In
-              </Link>
-              <Link
-                to="/signup"
-                className="bg-amber-500 text-stone-950 px-4 py-2 rounded-lg hover:bg-amber-400 font-medium">
-                Sign Up
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-    );
-  }
+  useEffect(() => {
+    const sections = landingNavLinks
+      .map((link) => document.getElementById(link.id))
+      .filter((section): section is HTMLElement => section !== null);
 
-  const getDashboardLink = () => {
-    switch (currentUser.role) {
-      case 'client':
-        return '/client/dashboard';
-      case 'provider':
-        return '/provider/dashboard';
-      case 'admin':
-        return '/admin/dashboard';
-      default:
-        return '/';
-    }
-  };
+    const updateActiveSection = () => {
+      const activationPoint = window.innerHeight * 0.3;
+      const activeSection = sections.find((section) => {
+        const bounds = section.getBoundingClientRect();
+        return bounds.top <= activationPoint && bounds.bottom > activationPoint;
+      });
 
-  const getNavLinks = () => {
-    switch (currentUser.role) {
-      case 'client':
-        return [
-          { to: '/client/dashboard', label: 'Dashboard', icon: HomeIcon },
-          { to: '/client/book', label: 'Book', icon: CalendarIcon },
-          {
-            to: '/client/appointments',
-            label: 'My Appointments',
-            icon: CalendarIcon
-          },
-          { to: '/client/settings', label: 'Settings', icon: SettingsIcon }
-        ];
-      case 'provider':
-        return [
-          { to: '/provider/dashboard', label: 'Schedule', icon: CalendarIcon },
-          { to: '/provider/schedule', label: 'Availability', icon: CalendarIcon },
-          { to: '/provider/settings', label: 'Settings', icon: SettingsIcon }
-        ];
-      case 'admin':
-        return [
-          { to: '/admin/dashboard', label: 'Dashboard', icon: HomeIcon },
-          { to: '/admin/appointments', label: 'Appointments', icon: CalendarIcon },
-          { to: '/admin/clients', label: 'Clients', icon: UsersIcon },
-          { to: '/admin/services', label: 'Services', icon: SettingsIcon },
-          { to: '/admin/barber-records', label: 'Barber Records', icon: ClipboardListIcon },
-          { to: '/admin/feedback', label: 'Feedback', icon: MessageSquareIcon },
-          { to: '/admin/settings', label: 'Settings', icon: SettingsIcon }
-        ];
-      default:
-        return [];
-    }
-  };
+      if (activeSection) {
+        setActiveLandingSection(activeSection.id);
+      }
+    };
+
+    let animationFrame = 0;
+    const scheduleUpdate = () => {
+      if (animationFrame) return;
+      animationFrame = window.requestAnimationFrame(() => {
+        animationFrame = 0;
+        updateActiveSection();
+      });
+    };
+
+    updateActiveSection();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+
+    return () => {
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+    };
+  }, []);
 
   return (
-    <nav className="bg-stone-950 border-b border-stone-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <Link to={getDashboardLink()} className="flex items-center space-x-2">
-            <ScissorsIcon className="h-8 w-8 text-amber-400" />
-            <span className="text-xl font-bold text-white">{BRAND_NAME}</span>
+    <nav aria-label="Main navigation" className="sticky top-0 z-50 border-b border-stone-800 bg-stone-950/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link to="/" className="flex min-w-0 items-center gap-2">
+          <ScissorsIcon aria-hidden="true" className="h-7 w-7 shrink-0 text-amber-400" />
+          <span className="truncate text-sm font-bold text-white sm:text-base">
+            {BRAND_NAME}
+          </span>
+        </Link>
+
+        <div className="hidden items-center gap-4 lg:flex">
+          {landingNavLinks.map((link) => (
+            <a
+              key={link.id}
+              href={`/#${link.id}`}
+              aria-current={activeLandingSection === link.id ? 'location' : undefined}
+              className={`rounded px-1.5 py-2 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                activeLandingSection === link.id
+                  ? 'bg-amber-500/10 font-semibold text-amber-400'
+                  : 'text-stone-300 hover:text-amber-400'
+              }`}>
+              {link.label}
+            </a>
+          ))}
+        </div>
+
+        <div className="hidden shrink-0 items-center gap-3 lg:flex">
+          <Link
+            to="/signin"
+            className="rounded px-2 py-2 text-sm font-medium text-stone-300 transition hover:text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
+            Sign In
           </Link>
-
-          <div className="flex items-center space-x-6">
-            {getNavLinks().map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className="flex items-center space-x-1 text-stone-300 hover:text-amber-400 font-medium">
-                <link.icon className="h-4 w-4" />
-                <span className="hidden sm:inline">{link.label}</span>
-              </Link>
-            ))}
-
-            <div className="flex items-center space-x-3 border-l border-stone-700 pl-6">
-              <span className="text-sm text-stone-400 hidden md:inline">
-                {currentUser.name}
-              </span>
-              <Link
-                to={settingsPathForRole(currentUser.role)}
-                className="flex items-center space-x-1 text-stone-300 hover:text-amber-400 font-medium">
-                <SettingsIcon className="h-4 w-4" />
-                <span className="hidden sm:inline">Settings</span>
-              </Link>
-            </div>
-          </div>
+          <Link
+            to="/signup"
+            className="inline-flex min-h-10 items-center rounded-lg bg-amber-500 px-3 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 sm:px-4">
+            Sign Up
+          </Link>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">
+          <Link
+            to="/signup"
+            className="inline-flex min-h-10 items-center rounded-lg bg-amber-500 px-3 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300">
+            Sign Up
+          </Link>
+          <button
+            type="button"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-stone-200 transition hover:bg-stone-800 hover:text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+            aria-label={mobileOpen ? 'Close landing navigation' : 'Open landing navigation'}
+            aria-expanded={mobileOpen}
+            aria-controls="landing-mobile-navigation"
+            onClick={() => setMobileOpen((open) => !open)}>
+            {mobileOpen ? (
+              <XIcon aria-hidden="true" className="h-5 w-5" />
+            ) : (
+              <MenuIcon aria-hidden="true" className="h-5 w-5" />
+            )}
+          </button>
         </div>
       </div>
+      {mobileOpen && (
+        <div
+          id="landing-mobile-navigation"
+          className="bg-stone-950 px-4 pb-3 shadow-xl sm:px-6 lg:hidden">
+          <div className="mx-auto grid max-w-7xl gap-1">
+            {landingNavLinks.map((link) => (
+              <a
+                key={link.id}
+                href={`/#${link.id}`}
+                aria-current={activeLandingSection === link.id ? 'location' : undefined}
+                onClick={() => setMobileOpen(false)}
+                className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                  activeLandingSection === link.id
+                    ? 'bg-stone-900 text-amber-400'
+                    : 'text-stone-200 hover:bg-stone-900 hover:text-amber-400'
+                }`}>
+                {link.label}
+              </a>
+            ))}
+            <Link
+              to="/signin"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-stone-200 transition hover:bg-stone-900 hover:text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
+              Sign In
+            </Link>
+          </div>
+        </div>
+      )}
     </nav>
   );
 }

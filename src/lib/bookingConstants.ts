@@ -262,10 +262,10 @@ export function canBookBarberOnDate(
 export function getAvailabilityLabel(
   settings: BarberAvailabilitySettings
 ): string {
-  if (!settings.acceptingBookings) return 'Offline';
+  if (!settings.acceptingBookings) return 'On Leave';
   const count = normalizeOffDutyDates(settings.offDutyDates).length;
-  if (count === 0) return 'Online';
-  return `Online (${count} off-duty)`;
+  if (count === 0) return 'Available';
+  return `Available (${count} off-duty)`;
 }
 
 function filterPastSlotsForToday(

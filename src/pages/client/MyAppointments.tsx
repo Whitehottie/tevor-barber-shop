@@ -1,286 +1,180 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CalendarDays, Clock, Eye, MessageSquare, Star, UserRound } from 'lucide-react';
+import { useFeedback } from '../../components/ActionFeedback';
 import { useApp } from '../../data/store';
-import {
-  canClientCancel,
-  getAppointmentStatusBadgeClass,
-  getAppointmentStatusLabel
-} from '../../lib/appointmentStatus';
-import type { AppointmentStatus } from '../../data/types';
-import {
-  AppointmentHistoryToolbar,
-  AppointmentSelectCheckbox,
-  useAppointmentSelection
-} from '../../components/AppointmentHistoryToolbar';
-import { StarRating } from '../../components/StarRating';
-import { CalendarIcon, ClockIcon, UserIcon } from 'lucide-react';
+import { canClientCancel, isArchivedAppointment } from '../../lib/appointmentStatus';
+import { parseTimeLabel } from '../../lib/bookingConstants';
+import { bookingDate, bookingTime } from '../admin/dashboardUtils';
+import { BookingStatus, DetailsDialog, FeedbackDialog, type ClientBooking } from './AppointmentDialogs';
+import './myAppointments.css';
 
-export function MyAppointments() {
-  const {
-    currentUser,
-    appointments,
-    services,
-    barbers,
-    appointmentFeedback,
-    cancelAppointment,
-    deleteAppointments,
-    refreshAppointmentFeedback,
-    submitClientFeedback
-  } = useApp();
+const filters = ['Active', 'History'] as const;
+type Filter = typeof filters[number];
+type OpenDialog = { id: string; kind: 'details' | 'feedback' };
 
-  const [feedbackForId, setFeedbackForId] = useState<string | null>(null);
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
-  const [feedbackError, setFeedbackError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+function compareBookings(a: ClientBooking, b: ClientBooking) {
+  return a.appointment.date.localeCompare(b.appointment.date) ||
+    (parseTimeLabel(bookingTime(a.appointment.time)) ?? 0) - (parseTimeLabel(bookingTime(b.appointment.time)) ?? 0);
+}
 
-  useEffect(() => {
-    void refreshAppointmentFeedback().catch(() => {});
-  }, [refreshAppointmentFeedback]);
-
-  const feedbackByAppointment = useMemo(() => {
-    const map = new Map<string, (typeof appointmentFeedback)[0]>();
-    for (const f of appointmentFeedback) {
-      if (f.appointmentId) map.set(f.appointmentId, f);
-    }
-    return map;
-  }, [appointmentFeedback]);
-
-  const userAppointments = appointments
-    .filter((a) => a.ownerId === currentUser?.id)
-    .sort(
-      (a, b) =>
-        new Date(`${b.date}T${b.time}`).getTime() -
-        new Date(`${a.date}T${a.time}`).getTime()
-    );
-
-  const visibleIds = useMemo(
-    () => userAppointments.map((a) => a.id),
-    [userAppointments]
-  );
-  const selection = useAppointmentSelection(visibleIds);
-
-  const getStatusBadge = (status: AppointmentStatus) => (
-    <span
-      className={`text-xs px-2 py-1 rounded-full font-medium ${getAppointmentStatusBadgeClass(status)}`}>
-      {getAppointmentStatusLabel(status)}
-    </span>
-  );
-
-  const openFeedback = (appointmentId: string) => {
-    setFeedbackForId(appointmentId);
-    setRating(5);
-    setComment('');
-    setFeedbackError('');
-  };
-
-  const submitFeedback = async () => {
-    if (!feedbackForId || rating < 1) return;
-    setSubmitting(true);
-    setFeedbackError('');
-    try {
-      await submitClientFeedback(feedbackForId, rating, comment);
-      setFeedbackForId(null);
-    } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : 'Could not submit feedback.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dialog: OpenDialog) => void }) {
+  const { cancelAppointment } = useApp();
+  const { confirmAction } = useFeedback();
+  const { appointment, service, barber, feedback } = booking;
+  const { id, date, status, time } = appointment;
+  const day = new Date(`${date}T12:00:00`);
+  const canRate = status === 'completed' && !feedback;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">My Appointments</h1>
-        <p className="text-gray-600 mt-2">
-          View visits and rate completed appointments.
+    <li className="client-visit">
+      <time dateTime={date} aria-label={bookingDate(date)}
+        className="w-14 overflow-hidden rounded-lg border border-slate-200 bg-white text-center font-bold">
+        <span className="block bg-amber-100 py-1 text-xs uppercase tracking-wide text-amber-950">
+          {day.toLocaleDateString('en-US', { month: 'short' })}
+        </span>
+        <span className="block py-1 text-xl leading-6">{day.getDate()}</span>
+      </time>
+      <div className="visit-service min-w-0">
+        <h2>{service?.name || 'Appointment'}</h2>
+        <p className="mt-1 flex items-center gap-1.5 text-slate-600">
+          <UserRound size={15} aria-hidden="true" className="shrink-0" />
+          {barber?.name || 'Barber unavailable'}
         </p>
       </div>
-
-      {feedbackForId && (
-        <div className="mb-6 bg-white border border-amber-300 rounded-xl p-5 shadow-sm">
-          <h3 className="font-semibold text-gray-900 mb-3">Rate your visit</h3>
-          <p className="text-sm text-gray-600 mb-3">How was your experience?</p>
-          <StarRating value={rating} interactive onChange={setRating} size="lg" />
-          <textarea
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            rows={3}
-            placeholder="Share your feedback (optional)"
-            className="mt-4 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
-          />
-          {feedbackError && (
-            <p className="mt-2 text-sm text-red-600">{feedbackError}</p>
-          )}
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void submitFeedback()}
-              className="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg hover:bg-amber-600 disabled:opacity-50">
-              Submit feedback
-            </button>
-            <button
-              type="button"
-              onClick={() => setFeedbackForId(null)}
-              className="px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50">
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        {userAppointments.length > 0 && (
-          <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
-            <AppointmentHistoryToolbar
-              appointments={userAppointments}
-              selection={selection}
-              onDeleteIds={deleteAppointments}
-            />
-          </div>
+      <div className="visit-time">
+        <span className="inline-flex items-center gap-1.5 font-semibold">
+          <Clock size={15} aria-hidden="true" className="text-slate-500" />{bookingTime(time)}
+        </span>
+        {service && <span className="text-slate-600">{service.duration} min</span>}
+      </div>
+      <div className="visit-status"><BookingStatus status={status} /></div>
+      <div className="visit-actions">
+        <button type="button" aria-haspopup="dialog" onClick={() => open({ id, kind: 'details' })}
+          className="border-slate-300 text-slate-800 hover:bg-slate-50">
+          <Eye size={16} aria-hidden="true" />View Details
+        </button>
+        {canRate && (
+          <button type="button" aria-haspopup="dialog" onClick={() => open({ id, kind: 'feedback' })}
+            className="border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100">
+            <MessageSquare size={16} aria-hidden="true" />Leave feedback
+          </button>
         )}
-
-        {userAppointments.length > 0 ? (
-          <div className="divide-y divide-gray-200">
-            {userAppointments.map((appointment) => {
-              const service = services.find(
-                (s) => s.id === appointment.serviceId
-              );
-              const barber = barbers.find(
-                (v) => v.id === appointment.barberId
-              );
-              const existingFeedback = feedbackByAppointment.get(appointment.id);
-              const showCancel = canClientCancel(appointment.status);
-              const canRate =
-                appointment.status === 'completed' && !existingFeedback;
-              const rowSelected = selection.isSelected(appointment.id);
-              return (
-                <div
-                  key={appointment.id}
-                  role={selection.selectMode ? 'button' : undefined}
-                  tabIndex={selection.selectMode ? 0 : undefined}
-                  onClick={() => {
-                    if (selection.selectMode) selection.toggleOne(appointment.id);
-                  }}
-                  onKeyDown={(e) => {
-                    if (selection.selectMode && (e.key === 'Enter' || e.key === ' ')) {
-                      e.preventDefault();
-                      selection.toggleOne(appointment.id);
-                    }
-                  }}
-                  className={`p-6 transition ${
-                    rowSelected ? 'bg-amber-50' : 'hover:bg-gray-50'
-                  }`}>
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex items-start space-x-3 min-w-0">
-                      <AppointmentSelectCheckbox
-                        appointmentId={appointment.id}
-                        selection={selection}
-                        onToggle={() => selection.toggleOne(appointment.id)}
-                      />
-                      <div className="bg-amber-50 rounded-lg p-3 text-center min-w-[80px] border border-amber-100 shrink-0">
-                        <div className="text-xs text-amber-600 font-semibold uppercase">
-                          {new Date(appointment.date).toLocaleDateString('en-US', {
-                            month: 'short'
-                          })}
-                        </div>
-                        <div className="text-xl font-bold text-amber-600">
-                          {new Date(appointment.date).getDate()}
-                        </div>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <h3 className="text-lg font-semibold text-gray-900">
-                            {service?.name}
-                          </h3>
-                          {getStatusBadge(appointment.status)}
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 mt-2 text-sm text-gray-600">
-                          <div className="flex items-center">
-                            <UserIcon className="h-4 w-4 mr-2 text-gray-400 shrink-0" />
-                            {barber?.name}
-                          </div>
-                          <div className="flex items-center">
-                            <ClockIcon className="h-4 w-4 mr-2 text-gray-400 shrink-0" />
-                            {appointment.time}
-                          </div>
-                        </div>
-                        {existingFeedback && (
-                          <div className="mt-3 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-                            <p className="text-xs font-medium text-amber-800 mb-1">
-                              Your rating
-                            </p>
-                            <StarRating value={existingFeedback.rating} size="sm" />
-                            {existingFeedback.comment && (
-                              <p className="text-sm text-gray-700 mt-1">
-                                {existingFeedback.comment}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                        {appointment.status === 'confirmed' && (
-                          <p className="mt-2 text-sm text-green-700 bg-green-50 border border-green-100 rounded-md px-3 py-2">
-                            Your barber confirmed this appointment.
-                          </p>
-                        )}
-                        {appointment.visitNotes && (
-                          <div className="mt-3 bg-gray-50 p-3 rounded-md text-sm text-gray-700 border border-gray-200">
-                            <strong>Service notes:</strong> {appointment.visitNotes}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="md:ml-4 flex-shrink-0 flex flex-col gap-2">
-                      {canRate && !selection.selectMode && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openFeedback(appointment.id);
-                          }}
-                          className="text-amber-700 hover:text-amber-900 text-sm font-semibold px-3 py-2 rounded-md hover:bg-amber-50 border border-amber-200 transition">
-                          Leave feedback
-                        </button>
-                      )}
-                      {showCancel && !selection.selectMode && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (
-                              window.confirm(
-                                'Are you sure you want to cancel this appointment?'
-                              )
-                            ) {
-                              cancelAppointment(appointment.id);
-                            }
-                          }}
-                          className="text-red-600 hover:text-red-800 text-sm font-medium px-3 py-2 rounded-md hover:bg-red-50 transition">
-                          Cancel Appointment
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="text-center py-12">
-            <CalendarIcon className="h-12 w-12 mx-auto text-gray-300 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">
-              No appointments found
-            </h3>
-            <p className="text-gray-500">
-              You haven&apos;t booked any appointments yet.
-            </p>
-          </div>
+        {canClientCancel(status) && (
+          <button type="button" className="border-red-200 text-red-700 hover:bg-red-50"
+            onClick={() => confirmAction({
+              title: 'Cancel appointment?',
+              message: `Cancel your appointment on ${bookingDate(date)} at ${bookingTime(time)}?`,
+              cancelLabel: 'Keep appointment',
+              label: 'Cancel appointment',
+              action: () => cancelAppointment(id),
+              success: 'Appointment cancelled.'
+            })}>
+            Cancel appointment
+          </button>
+        )}
+        {feedback && (
+          <span className="inline-flex items-center justify-center gap-1.5 font-medium text-slate-600">
+            <Star size={16} aria-hidden="true" className="fill-amber-400 text-amber-500" />
+            Your rating {feedback.rating}/5
+          </span>
         )}
       </div>
-    </motion.div>
+    </li>
+  );
+}
+
+export function MyAppointments() {
+  const { currentUser, appointments, services, barbers, appointmentFeedback } = useApp();
+  const [filter, setFilter] = useState<Filter>('Active');
+  const [historyStatus, setHistoryStatus] = useState('');
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [params, setParams] = useSearchParams();
+  const bookingId = params.get('booking');
+  const target = appointments.find(item => item.id === bookingId && item.ownerId === currentUser?.id);
+
+
+  useEffect(() => {
+    if (!target || (params.has('rate') && target.status !== 'completed')) return;
+    setFilter(isArchivedAppointment(target.status) ? 'History' : 'Active');
+    setHistoryStatus('');
+    setDialog({ id: target.id, kind: params.has('rate') ? 'feedback' : 'details' });
+    setParams({}, { replace: true });
+  }, [params, setParams, target]);
+
+  const feedbackById = new Map(appointmentFeedback.map(item => [item.appointmentId, item]));
+  const active: ClientBooking[] = [];
+  const history: ClientBooking[] = [];
+  for (const appointment of appointments) {
+    if (appointment.ownerId !== currentUser?.id) continue;
+    const archived = isArchivedAppointment(appointment.status);
+    if (archived && appointment.hiddenFromClient) continue;
+    const group = archived ? history : active;
+    group.push({
+      appointment,
+      service: services.find(service => service.id === appointment.serviceId),
+      barber: barbers.find(barber => barber.id === appointment.barberId),
+      feedback: feedbackById.get(appointment.id)
+    });
+  }
+  active.sort(compareBookings);
+  history.sort((a, b) => compareBookings(b, a));
+  const groups = { Active: active, History: history };
+  const filteringHistory = filter === 'History' && historyStatus !== '';
+  const visibleBookings = filteringHistory
+    ? history.filter(item => item.appointment.status === historyStatus)
+    : groups[filter];
+  const selected = dialog && visibleBookings.find(item => item.appointment.id === dialog.id);
+  const close = () => setDialog(null);
+
+  return (
+    <section className="admin-panel client-appointments [overflow-wrap:anywhere]" aria-label="Appointments">
+      <div role="group" aria-label="Filter appointments" className="visit-filters">
+        {filters.map(label => (
+          <button type="button" key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
+            {label}<span>{groups[label].length}</span>
+          </button>
+        ))}
+        {filter === 'History' && (
+          <select aria-label="Filter history by status" value={historyStatus}
+            onChange={event => setHistoryStatus(event.target.value)}
+            className="ml-auto min-h-10 cursor-pointer rounded-lg border border-slate-300 bg-white pl-3 text-sm font-medium text-slate-800">
+            <option value="">All statuses</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        )}
+      </div>
+      {visibleBookings.length ? (
+        <ul className="divide-y divide-slate-200">
+          {visibleBookings.map(booking => (
+            <AppointmentRow key={booking.appointment.id} booking={booking} open={setDialog} />
+          ))}
+        </ul>
+      ) : (
+        <div className="px-4 py-12 text-center" role="status">
+          <CalendarDays size={36} className="mx-auto mb-3 text-slate-400" aria-hidden="true" />
+          {filteringHistory ? (
+            <>
+              <h2>No {historyStatus} appointments</h2>
+              <button type="button" onClick={() => setHistoryStatus('')} className="mt-2 font-medium text-amber-800 hover:underline">
+                Show full history
+              </button>
+            </>
+          ) : (
+            <>
+              <h2>{filter === 'History' ? 'No appointment history' : 'No active appointments'}</h2>
+              <p className="mt-1 text-slate-600">
+                {filter === 'History' ? 'Completed and cancelled appointments will appear here.' : 'Book an appointment to choose your barber and time.'}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+      {selected && (dialog?.kind === 'details' || selected.feedback) && <DetailsDialog booking={selected} close={close} />}
+      {selected && dialog?.kind === 'feedback' && selected.appointment.status === 'completed' && !selected.feedback && (
+        <FeedbackDialog booking={selected} close={close} />
+      )}
+    </section>
   );
 }

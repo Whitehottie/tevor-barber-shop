@@ -1,4 +1,5 @@
 import { UserIcon } from 'lucide-react';
+import { initials } from '../pages/admin/dashboardUtils';
 
 const sizeMap = {
   sm: 'h-10 w-10',
@@ -11,16 +12,18 @@ interface BarberAvatarProps {
   avatarUrl?: string | null;
   size?: keyof typeof sizeMap;
   selected?: boolean;
+  showInitials?: boolean;
 }
 
 export function BarberAvatar({
   name,
   avatarUrl,
   size = 'md',
-  selected = false
+  selected = false,
+  showInitials = false
 }: BarberAvatarProps) {
   const dim = sizeMap[size];
-  const ring = selected ? 'ring-2 ring-amber-500 ring-offset-2' : 'ring-1 ring-gray-200';
+  const ring = selected ? 'ring-1 ring-amber-500 ring-offset-2' : 'ring-1 ring-gray-200';
 
   if (avatarUrl) {
     return (
@@ -29,6 +32,14 @@ export function BarberAvatar({
         alt={`${name} profile`}
         className={`${dim} rounded-full object-cover shrink-0 ${ring}`}
       />
+    );
+  }
+
+  if (showInitials) {
+    return (
+      <span className={`${dim} account-avatar grid shrink-0 place-items-center rounded-full text-base font-bold ${ring}`} aria-hidden="true">
+        {initials(name.trim() || 'Barber')}
+      </span>
     );
   }
 

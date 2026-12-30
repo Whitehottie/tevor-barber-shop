@@ -27,7 +27,7 @@ export function settingsPathForRole(role: UserRole): string {
 export function roleDisplayName(role: UserRole): string {
   switch (role) {
     case 'admin':
-      return 'Shop Admin';
+      return 'Barber Shop Owner';
     case 'provider':
       return 'Barber';
     case 'client':
