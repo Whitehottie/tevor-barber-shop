@@ -16,7 +16,7 @@ export function ProtectedRoute({
 
   if (!authReady) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-gray-500">
+      <div role="status" className="grid min-h-screen place-items-center text-slate-600">
         Loading...
       </div>
     );
