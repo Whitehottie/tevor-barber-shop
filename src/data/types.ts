@@ -44,6 +44,7 @@ export interface Appointment {
   barberId: string;
   date: string;
   time: string;
+  queueNumber?: number;
   status: AppointmentStatus;
   notes?: string;
   visitNotes?: string;

@@ -162,6 +162,7 @@ export interface Database {
           barber_id: string;
           date: string;
           time: string;
+          queue_number?: number;
           status: AppointmentStatus;
           notes: string | null;
           visit_notes: string | null;

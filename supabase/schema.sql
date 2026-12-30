@@ -51,6 +51,7 @@ create table if not exists public.appointments (
   barber_id uuid not null references public.barbers (id) on delete restrict,
   date text not null,
   time text not null,
+  queue_number integer not null check (queue_number > 0),
   status text not null check (status in ('pending', 'confirmed', 'upcoming', 'completed', 'cancelled', 'checked-in')) default 'pending',
   notes text,
   visit_notes text,
@@ -62,6 +63,44 @@ create table if not exists public.appointments (
 create unique index if not exists appointments_one_active_per_client
   on public.appointments (owner_id)
   where status in ('pending', 'upcoming', 'confirmed', 'checked-in');
+
+create unique index if not exists appointments_date_queue_number_key
+  on public.appointments (date, queue_number);
+
+create schema if not exists shop_queue;
+revoke all on schema shop_queue from public, anon, authenticated;
+
+create or replace function shop_queue.assign_queue_number()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.date is not distinct from old.date then
+    new.queue_number := old.queue_number;
+    return new;
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('appointments:queue:' || new.date, 0)
+  );
+
+  select coalesce(max(queue_number), 0) + 1
+    into new.queue_number
+    from public.appointments
+   where date = new.date;
+
+  return new;
+end;
+$$;
+
+revoke execute on all functions in schema shop_queue from public, anon, authenticated;
+
+drop trigger if exists assign_appointment_queue_number on public.appointments;
+create trigger assign_appointment_queue_number
+  before insert or update of date, queue_number on public.appointments
+  for each row execute function shop_queue.assign_queue_number();
 
 create or replace function public.track_appointment_completion()
 returns trigger

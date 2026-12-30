@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Clock, Printer, Ticket, X } from 'lucide-react';
 import { useApp } from '../../data/store';
-import { bookingReference, needsBarberConfirmation } from '../../lib/appointmentStatus';
+import { formatQueueNumber, needsBarberConfirmation } from '../../lib/appointmentStatus';
 import { formatDisplayDate } from '../../lib/bookingConstants';
 import { bookingTime } from '../admin/dashboardUtils';
 import { AppointmentDialog, BookingStatus } from './AppointmentDialogs';
@@ -28,7 +28,7 @@ export function BookingReceipt({ id, close }: { id: string; close: () => void })
   );
   if (!appointment || !currentUser) return null;
 
-  const { status, date, time, serviceId, barberId } = appointment;
+  const { status, date, time, serviceId, barberId, queueNumber } = appointment;
   const service = services.find(item => item.id === serviceId);
   const barber = barbers.find(item => item.id === barberId);
   const message = needsBarberConfirmation(status)
@@ -60,8 +60,13 @@ export function BookingReceipt({ id, close }: { id: string; close: () => void })
         <div className="space-y-4 p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-medium text-slate-600">Booking reference</p>
-              <p className="mt-0.5 select-all font-mono text-lg font-bold tracking-wide">{bookingReference(id)}</p>
+              <p className="text-xs font-medium text-slate-600">Queue number</p>
+              <p
+                className="mt-0.5 select-all font-mono text-2xl font-bold tracking-wider text-slate-950 tabular-nums"
+                title={queueNumber ? undefined : 'Queue number not assigned yet'}
+              >
+                {formatQueueNumber(queueNumber)}
+              </p>
             </div>
             <BookingStatus status={status} />
           </div>

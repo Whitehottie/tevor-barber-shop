@@ -1,9 +1,12 @@
 import type { Appointment, AppointmentStatus } from '../data/types';
 import { getLocalDateString } from './bookingConstants';
 
-// A short, readable reference for matching a receipt to the barber's schedule.
-export function bookingReference(id: string): string {
-  return id.replace(/-/g, '').slice(-12).toUpperCase().replace(/(.{4})(?=.)/g, '$1-');
+// Formats the daily sequential queue ticket number (e.g. Q-001).
+export function formatQueueNumber(queueNumber?: number | null): string {
+  if (queueNumber == null || !Number.isInteger(queueNumber) || queueNumber <= 0) {
+    return '—';
+  }
+  return `Q-${String(queueNumber).padStart(3, '0')}`;
 }
 
 export function getAppointmentCompletionDate(appointment: Appointment): string | undefined {

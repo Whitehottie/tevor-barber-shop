@@ -152,6 +152,7 @@ export function mapAppointment(row: AppointmentRow): Appointment {
     barberId: row.barber_id,
     date: row.date,
     time: row.time,
+    queueNumber: row.queue_number ?? undefined,
     status: row.status,
     notes: row.notes ?? undefined,
     visitNotes: row.visit_notes ?? undefined,

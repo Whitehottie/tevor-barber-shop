@@ -114,6 +114,10 @@ Run [add_barber_avatar.sql](migrations/add_barber_avatar.sql) to create the prof
 
 For an existing project, run the latest [add_appointment_completion_time.sql](migrations/add_appointment_completion_time.sql) in the Supabase SQL Editor. The daily barber summary uses the recorded completion time, with the booking date as a fallback for older records. If an older record was completed today, open its details and choose **Record as completed today** to add it to today's summary.
 
+### Appointment queue numbers
+
+For an existing project, run [add_appointment_queue_number.sql](migrations/add_appointment_queue_number.sql) in the Supabase SQL Editor. It adds a daily sequential `queue_number` (`Q-001`, `Q-002`, ...) to `public.appointments`, backfills existing bookings ordered by creation time per date, and assigns numbers automatically on new bookings (and when a booking is rescheduled to a different date).
+
 ## Part 3: Configure authentication (required)
 
 ### Email and password sign-up
