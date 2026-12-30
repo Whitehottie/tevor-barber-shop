@@ -8,13 +8,17 @@ import { bookingTime } from '../admin/dashboardUtils';
 import { AppointmentDialog, BookingStatus } from './AppointmentDialogs';
 import './myAppointments.css';
 
-export function ReceiptButton({ id }: { id: string }) {
+export function ReceiptButton({ id, label = 'View receipt', className }: {
+  id: string;
+  label?: string;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
-        className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-amber-800 hover:underline">
-        <Ticket size={16} aria-hidden="true" /> View receipt
+        className={className ?? 'inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-amber-800 hover:underline'}>
+        <Ticket size={15} aria-hidden="true" /> {label}
       </button>
       {open && <BookingReceipt id={id} close={() => setOpen(false)} />}
     </>

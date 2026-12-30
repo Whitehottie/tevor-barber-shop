@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, Clock, Eye, MessageSquare, Star, UserRound } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { useApp } from '../../data/store';
-import { canClientCancel, isArchivedAppointment } from '../../lib/appointmentStatus';
+import { canClientCancel, formatQueueNumber, isArchivedAppointment } from '../../lib/appointmentStatus';
 import { parseTimeLabel } from '../../lib/bookingConstants';
 import { bookingDate, bookingTime } from '../admin/dashboardUtils';
 import { BookingStatus, DetailsDialog, FeedbackDialog, type ClientBooking } from './AppointmentDialogs';
@@ -23,45 +23,59 @@ function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dial
   const { cancelAppointment } = useApp();
   const { confirmAction } = useFeedback();
   const { appointment, service, barber, feedback } = booking;
-  const { id, date, status, time } = appointment;
+  const { id, date, status, time, queueNumber } = appointment;
   const day = new Date(`${date}T12:00:00`);
   const canRate = status === 'completed' && !feedback;
+  const hasQueue = queueNumber != null && Number.isInteger(queueNumber) && queueNumber > 0;
 
   return (
     <li className="client-visit">
-      <time dateTime={date} aria-label={bookingDate(date)}
-        className="w-14 overflow-hidden rounded-lg border border-slate-200 bg-white text-center font-bold">
-        <span className="block bg-amber-100 py-1 text-xs uppercase tracking-wide text-amber-950">
+      <div className="visit-status">
+        <BookingStatus status={status} />
+        {hasQueue && (
+          <span className="visit-queue font-mono text-xs font-bold tabular-nums tracking-wide text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">
+            {formatQueueNumber(queueNumber)}
+          </span>
+        )}
+      </div>
+      <time dateTime={date} aria-label={bookingDate(date)} className="visit-date">
+        <span className="visit-date-month">
           {day.toLocaleDateString('en-US', { month: 'short' })}
         </span>
-        <span className="block py-1 text-xl leading-6">{day.getDate()}</span>
+        <span className="visit-date-day">{day.getDate()}</span>
       </time>
       <div className="visit-service min-w-0">
-        <h2>{service?.name || 'Appointment'}</h2>
-        <p className="mt-1 flex items-center gap-1.5 text-slate-600">
-          <UserRound size={15} aria-hidden="true" className="shrink-0" />
-          {barber?.name || 'Barber unavailable'}
+        <h2 className="truncate text-[0.9375rem] font-bold leading-snug text-slate-950">
+          {service?.name || 'Appointment'}
+        </h2>
+        <p className="mt-0.5 flex items-center gap-1 text-[0.8125rem] text-slate-600">
+          <UserRound size={13} aria-hidden="true" className="shrink-0 text-slate-400" />
+          <span className="truncate">{barber?.name || 'Barber unavailable'}</span>
         </p>
       </div>
       <div className="visit-time">
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <Clock size={15} aria-hidden="true" className="text-slate-500" />{bookingTime(time)}
+        <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-slate-800">
+          <Clock size={13} aria-hidden="true" className="shrink-0 text-slate-400" />
+          {bookingTime(time)}
         </span>
-        {service && <span className="text-slate-600">{service.duration} min</span>}
-      </div>
-      <div className="visit-status flex flex-col items-start">
-        <BookingStatus status={status} />
-        {status !== 'cancelled' && <ReceiptButton id={id} />}
+        {service && <span className="text-xs text-slate-500">{service.duration} min</span>}
       </div>
       <div className="visit-actions">
+        {status !== 'cancelled' && (
+          <ReceiptButton
+            id={id}
+            label="Receipt"
+            className="visit-btn-receipt border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100"
+          />
+        )}
         <button type="button" aria-haspopup="dialog" onClick={() => open({ id, kind: 'details' })}
-          className="border-slate-300 text-slate-800 hover:bg-slate-50">
-          <Eye size={16} aria-hidden="true" />View Details
+          className="border-slate-200 text-slate-700 hover:bg-slate-50">
+          <Eye size={14} aria-hidden="true" />Details
         </button>
         {canRate && (
           <button type="button" aria-haspopup="dialog" onClick={() => open({ id, kind: 'feedback' })}
             className="border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100">
-            <MessageSquare size={16} aria-hidden="true" />Leave feedback
+            <MessageSquare size={14} aria-hidden="true" />Rate
           </button>
         )}
         {canClientCancel(status) && (
@@ -74,13 +88,13 @@ function AppointmentRow({ booking, open }: { booking: ClientBooking; open: (dial
               action: () => cancelAppointment(id),
               success: 'Appointment cancelled.'
             })}>
-            Cancel appointment
+            Cancel
           </button>
         )}
         {feedback && (
-          <span className="inline-flex items-center justify-center gap-1.5 font-medium text-slate-600">
-            <Star size={16} aria-hidden="true" className="fill-amber-400 text-amber-500" />
-            Your rating {feedback.rating}/5
+          <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-slate-50 px-2.5 text-xs font-semibold text-slate-600">
+            <Star size={13} aria-hidden="true" className="fill-amber-400 text-amber-500" />
+            {feedback.rating}/5
           </span>
         )}
       </div>
@@ -142,7 +156,7 @@ export function MyAppointments() {
         {filter === 'History' && (
           <select aria-label="Filter history by status" value={historyStatus}
             onChange={event => setHistoryStatus(event.target.value)}
-            className="ml-auto min-h-10 cursor-pointer rounded-lg border border-slate-300 bg-white pl-3 text-sm font-medium text-slate-800">
+            className="ml-auto min-h-8 cursor-pointer rounded-lg border border-slate-300 bg-white pl-2.5 pr-1 text-xs font-medium text-slate-800 sm:text-sm">
             <option value="">All statuses</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>

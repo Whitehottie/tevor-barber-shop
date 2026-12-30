@@ -45,16 +45,14 @@ export function ClientDashboard() {
         </section>
 
         <Link to="/client/appointments"
-          className="admin-panel group flex items-center gap-3 p-4 hover:border-amber-400 xl:gap-4 xl:px-5">
+          className="admin-panel group flex items-center gap-3 p-4 hover:border-amber-400 xl:px-5">
           <span className="grid h-12 min-w-12 shrink-0 place-items-center rounded-xl bg-amber-100 px-2 text-2xl font-bold tabular-nums text-amber-900">
             {upcomingAppointments.length}
           </span>
-          <div className="space-y-1">
-            <h2>My Appointments</h2>
-            <span className="flex items-center gap-1.5 font-medium text-amber-800 group-hover:underline">
-              View All <ArrowRight size={16} aria-hidden="true" />
-            </span>
-          </div>
+          <h2 className="min-w-0 flex-1">My Appointments</h2>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-amber-800 group-hover:underline">
+            View All <ArrowRight size={16} aria-hidden="true" />
+          </span>
         </Link>
       </div>
 
