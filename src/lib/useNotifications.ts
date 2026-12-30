@@ -4,16 +4,16 @@ import type { Database } from './database.types';
 import { supabase } from './supabase';
 
 export type InboxItem = Database['public']['Tables']['notifications']['Row'];
-export type InboxFilter = 'all' | 'appointments' | 'feedback' | 'other';
+export type InboxFilter = 'all' | 'appointments' | 'feedback' | 'other' | 'unread';
 export const pageSize = 20;
 
-const filterKinds: Record<Exclude<InboxFilter, 'all'>, InboxItem['kind'][]> = {
+const filterKinds: Record<Exclude<InboxFilter, 'all' | 'unread'>, InboxItem['kind'][]> = {
   appointments: ['booked', 'confirmed', 'cancelled', 'completed', 'rescheduled', 'reminder'],
   feedback: ['feedback'],
   other: ['client', 'walk_in']
 };
 
-export function useNotifications(userId: string, filter: InboxFilter, unreadOnly: boolean) {
+export function useNotifications(userId: string, filter: InboxFilter) {
   const { stream } = useApp();
   const [page, setPage] = useState(0);
   const [inbox, setInbox] = useState<{
@@ -22,7 +22,6 @@ export function useNotifications(userId: string, filter: InboxFilter, unreadOnly
     unread: number;
     page: number;
     filter: InboxFilter;
-    unreadOnly: boolean;
   }>();
   const [failed, setFailed] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -42,8 +41,8 @@ export function useNotifications(userId: string, filter: InboxFilter, unreadOnly
     const start = index * pageSize;
     let notificationsQuery = supabase.from('notifications').select('*', { count: 'exact' })
       .eq('recipient_id', userId);
-    if (filter !== 'all') notificationsQuery = notificationsQuery.in('kind', filterKinds[filter]);
-    if (unreadOnly) notificationsQuery = notificationsQuery.is('read_at', null);
+    if (filter === 'unread') notificationsQuery = notificationsQuery.is('read_at', null);
+    else if (filter !== 'all') notificationsQuery = notificationsQuery.in('kind', filterKinds[filter]);
     const [list, unread] = await Promise.all([
       notificationsQuery.order('created_at', { ascending: false }).order('id', { ascending: false })
         .range(start, start + pageSize - 1).abortSignal(signal),
@@ -69,10 +68,9 @@ export function useNotifications(userId: string, filter: InboxFilter, unreadOnly
       count: list.count ?? 0,
       unread: unread.count ?? 0,
       page: index,
-      filter,
-      unreadOnly
+      filter
     });
-  }, [userId, stream, filter, unreadOnly]);
+  }, [userId, stream, filter]);
 
   useEffect(() => {
     currentPage.current = page;

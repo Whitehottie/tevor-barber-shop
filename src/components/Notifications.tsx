@@ -42,22 +42,23 @@ type Props = { userId: string; role: UserRole; pending: number; bookingsPath: st
 
 export function Notifications({ userId, role, pending, bookingsPath }: Props) {
   const [filter, setFilter] = useState<InboxFilter>('all');
-  const [unreadOnly, setUnreadOnly] = useState(false);
   const { inbox, page, setPage, load, failed, markRead, saving, saveError } =
-    useNotifications(userId, filter, unreadOnly);
+    useNotifications(userId, filter);
   const filters: readonly (readonly [InboxFilter, string])[] = role === 'client'
-    ? [['all', 'All notifications'], ['appointments', 'Appointments']]
+    ? [['all', 'All notifications'], ['appointments', 'Appointments'], ['unread', 'Unread']]
     : role === 'provider'
       ? [
         ['all', 'All notifications'],
         ['appointments', 'Appointments'],
-        ['feedback', 'Feedback']
+        ['feedback', 'Feedback'],
+        ['unread', 'Unread']
       ]
       : [
       ['all', 'All notifications'],
       ['appointments', 'Appointments'],
       ['feedback', 'Feedback'],
-      ['other', 'Other']
+      ['other', 'Other'],
+      ['unread', 'Unread']
     ];
   const menu = useRef<HTMLDetailsElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -80,7 +81,6 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
     dialog.current?.close();
     setPage(0);
     setFilter('all');
-    setUnreadOnly(false);
     setExpanded(false);
   }
 
@@ -91,7 +91,7 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
   }
 
   function content(history: boolean) {
-    const rows = inbox?.filter === filter && inbox.unreadOnly === unreadOnly && inbox.page === page
+    const rows = inbox?.filter === filter && inbox.page === page
       ? inbox.rows.slice(0, history ? pageSize : 5)
       : undefined;
     return (
@@ -121,10 +121,6 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
                 {label}
               </button>
             ))}
-            <button type="button" aria-pressed={unreadOnly}
-              onClick={() => { setPage(0); setUnreadOnly(value => !value); }}>
-              Unread
-            </button>
           </div>
         )}
         {failed && <div role="alert" className="inbox-error">
@@ -140,7 +136,7 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
         {rows?.length === 0 && <div className="inbox-empty">
           <Bell aria-hidden="true" />
           <strong>No notifications yet</strong>
-          <p>{filter === 'all' && !unreadOnly
+          <p>{filter === 'all'
             ? 'New updates will appear here.'
             : 'No notifications match the selected filters.'}</p>
         </div>}
@@ -168,7 +164,7 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
             })}
           </ul>
         )}
-        {history && inbox?.filter === filter && inbox.unreadOnly === unreadOnly && inbox.count > pageSize && (
+        {history && inbox?.filter === filter && inbox.count > pageSize && (
           <div className="inbox-paging">
             <button type="button" aria-label="Previous page" className="inbox-icon" disabled={!page}
               onClick={() => setPage(page - 1)}><ChevronLeft aria-hidden="true" /></button>
