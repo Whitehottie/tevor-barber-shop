@@ -38,7 +38,8 @@ const barberGroups = [
     { path: 'dashboard', label: 'Dashboard', icon: Calendar },
     { path: 'appointments', label: 'Appointments', icon: ClipboardList },
     { path: 'schedule', label: 'Availability', icon: CalendarCheck },
-    { path: 'client-records', label: 'My Client Records', icon: ClipboardList }
+    { path: 'client-records', label: 'My Client Records', icon: ClipboardList },
+    { path: 'feedback', label: 'Feedback', icon: MessageSquareText }
   ] },
   accountGroup
 ];
@@ -92,6 +93,7 @@ const barberHeadings: typeof pageHeadings = {
   dashboard: { title: 'Barber Schedule', subtitle: 'View and manage your bookings by date.' },
   schedule: { title: 'Availability', subtitle: 'Set your booking status, hours and off-duty dates.' },
   'client-records': { title: 'My Client Records', subtitle: 'Record walk-ins. Completed bookings and income are counted automatically.' },
+  feedback: { title: 'Feedback', subtitle: 'View ratings and feedback from clients you served.' },
   appointment: { title: 'Appointment Details', subtitle: 'Review the booking and client information.' },
   settings: pageHeadings.settings
 };

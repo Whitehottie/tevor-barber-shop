@@ -73,6 +73,7 @@
   padding: 1rem 0.25rem;
   border-top: 1px solid var(--review-divider);
 }
+.client-review-readonly { grid-template-columns: auto minmax(0, 1fr) auto; }
 .client-review .admin-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
 .client-review:nth-child(3n + 1) .admin-avatar { background: #d5e7ff; color: #10328a; }
 .client-review:nth-child(3n + 2) .admin-avatar { background: #ffe8b9; }

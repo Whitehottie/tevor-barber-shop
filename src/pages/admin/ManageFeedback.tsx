@@ -59,7 +59,15 @@ function RatingSummary({ reviews }: { reviews: AppointmentFeedback[] }) {
   );
 }
 
-function ClientReview({ review }: { review: AppointmentFeedback }) {
+function ClientReview({
+  review,
+  canDelete = true,
+  showBarber = true
+}: {
+  review: AppointmentFeedback;
+  canDelete?: boolean;
+  showBarber?: boolean;
+}) {
   const { deleteAppointmentFeedback } = useApp();
   const menu = useRef<HTMLDetailsElement>(null);
   const { confirmAction } = useFeedback();
@@ -78,7 +86,7 @@ function ClientReview({ review }: { review: AppointmentFeedback }) {
   }
 
   return (
-    <li className="client-review">
+    <li className={canDelete ? 'client-review' : 'client-review client-review-readonly'}>
       <span className="admin-avatar" aria-hidden="true">{initials(client)}</span>
       <div className="review-body">
         <div className="review-author">
@@ -87,40 +95,55 @@ function ClientReview({ review }: { review: AppointmentFeedback }) {
         </div>
         {review.comment && <p className="whitespace-pre-wrap">{review.comment}</p>}
         <p className="review-meta">
-          {review.barberName && <>Barber: {review.barberName} · </>}
+          {showBarber && review.barberName && <>Barber: {review.barberName} · </>}
           {fromClient ? 'From completed booking' : 'Added by admin'}
         </p>
       </div>
       <time dateTime={review.createdAt}>{reviewDate.format(new Date(review.createdAt))}</time>
-      <details ref={menu} className="review-menu">
-        <summary aria-label={`More actions for ${client}`}><Ellipsis aria-hidden="true" /></summary>
-        <button type="button" onClick={remove}>
-          <Trash2 size={16} aria-hidden="true" />Delete review
-        </button>
-      </details>
+      {canDelete && (
+        <details ref={menu} className="review-menu">
+          <summary aria-label={`More actions for ${client}`}><Ellipsis aria-hidden="true" /></summary>
+          <button type="button" onClick={remove}>
+            <Trash2 size={16} aria-hidden="true" />Delete review
+          </button>
+        </details>
+      )}
     </li>
   );
 }
 
-export function ManageFeedback() {
+export function FeedbackView({
+  feedback,
+  loading,
+  error,
+  allPath,
+  canDelete = true,
+  showBarber = true,
+  emptyMessage = 'No reviews yet.'
+}: {
+  feedback: AppointmentFeedback[];
+  loading: boolean;
+  error: string;
+  allPath: string;
+  canDelete?: boolean;
+  showBarber?: boolean;
+  emptyMessage?: string;
+}) {
   const [params] = useSearchParams();
   const booking = params.get('booking');
-  const { appointmentFeedback, feedbackStatus } = useApp();
-  const loading = feedbackStatus === 'loading';
-  const error = feedbackStatus === 'error' ? 'Could not load feedback. Retrying automatically.' : '';
   const [sort, setSort] = useState('newest');
 
-  const reviews = useMemo(() => appointmentFeedback.filter(review => !booking || review.appointmentId === booking).sort((a, b) => {
+  const reviews = useMemo(() => feedback.filter(review => !booking || review.appointmentId === booking).sort((a, b) => {
     const newest = Date.parse(b.createdAt) - Date.parse(a.createdAt);
     if (sort === 'highest') return b.rating - a.rating || newest;
     if (sort === 'lowest') return a.rating - b.rating || newest;
     return sort === 'oldest' ? -newest : newest;
-  }), [appointmentFeedback, sort, booking]);
+  }), [feedback, sort, booking]);
 
   return (
     <div className="admin-page admin-feedback">
       {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700" role="alert">{error}</p>}
-      {booking ? <Link to="/admin/feedback" className="font-semibold text-amber-800 hover:underline">← Show all feedback</Link>
+      {booking ? <Link to={allPath} className="font-semibold text-amber-800 hover:underline">← Show all feedback</Link>
         : <RatingSummary reviews={reviews} />}
 
       <section className="admin-panel feedback-reviews" aria-labelledby="reviews-title">
@@ -136,13 +159,32 @@ export function ManageFeedback() {
           </label>
         </div>
         {reviews.length > 0 ? (
-          <ul>{reviews.map(review => <ClientReview key={review.id} review={review} />)}</ul>
+          <ul>
+            {reviews.map(review => (
+              <ClientReview key={review.id} review={review} canDelete={canDelete} showBarber={showBarber} />
+            ))}
+          </ul>
         ) : (
           <p className="py-10 text-center text-gray-600" role="status">
-            {loading ? 'Loading reviews…' : error ? 'Reviews unavailable.' : 'No reviews yet.'}
+            {loading ? 'Loading reviews…' : error ? 'Reviews unavailable.' : emptyMessage}
           </p>
         )}
       </section>
     </div>
+  );
+}
+
+export function ManageFeedback() {
+  const { appointmentFeedback, feedbackStatus } = useApp();
+  const loading = feedbackStatus === 'loading';
+  const error = feedbackStatus === 'error' ? 'Could not load feedback. Retrying automatically.' : '';
+
+  return (
+    <FeedbackView
+      feedback={appointmentFeedback}
+      loading={loading}
+      error={error}
+      allPath="/admin/feedback"
+    />
   );
 }

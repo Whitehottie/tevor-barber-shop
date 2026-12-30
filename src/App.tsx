@@ -19,6 +19,7 @@ import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { CreateProvider } from './pages/admin/CreateProvider';
 import { ManageSchedule } from './pages/provider/ManageSchedule';
 import { MyClientRecords } from './pages/provider/MyClientRecords';
+import { BarberFeedback } from './pages/provider/BarberFeedback';
 import { ManageAppointments } from './pages/admin/ManageAppointments';
 import { ManageUsers } from './pages/admin/ManageUsers';
 import { ManageServices } from './pages/admin/ManageServices';
@@ -77,6 +78,7 @@ export function App() {
                 <Route path="appointments/:status" element={<ScheduleStatusPage />} />
                 <Route path="appointment/:id" element={<AppointmentDetail />} />
                 <Route path="schedule" element={<ManageSchedule />} />
+                <Route path="feedback" element={<BarberFeedback />} />
               </Route>
               <Route path="client-records" element={<MyClientRecords />} />
               <Route path="settings" element={<Settings />} />
