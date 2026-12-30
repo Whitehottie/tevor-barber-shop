@@ -43,6 +43,14 @@ type Props = { userId: string; role: UserRole; pending: number; bookingsPath: st
 export function Notifications({ userId, role, pending, bookingsPath }: Props) {
   const [filter, setFilter] = useState<InboxFilter>('all');
   const { inbox, page, setPage, load, failed, markRead, saving, saveError } = useNotifications(userId, filter);
+  const filters: readonly (readonly [InboxFilter, string])[] = role === 'client'
+    ? [['all', 'All notifications'], ['appointments', 'Appointments']]
+    : [
+      ['all', 'All notifications'],
+      ['appointments', 'Appointments'],
+      ['feedback', 'Feedback'],
+      ['other', 'Other']
+    ];
   const menu = useRef<HTMLDetailsElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -90,12 +98,7 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
         </div>
         {history && (
           <div className="inbox-filters" role="group" aria-label="Filter notifications">
-            {([
-              ['all', 'All notifications'],
-              ['appointments', 'Appointments'],
-              ['feedback', 'Feedback'],
-              ['other', 'Other']
-            ] as const).map(([value, label]) => (
+            {filters.map(([value, label]) => (
               <button key={value} type="button" aria-pressed={filter === value}
                 onClick={() => { setPage(0); setFilter(value); }}>
                 {label}
