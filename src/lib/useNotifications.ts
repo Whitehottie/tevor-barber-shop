@@ -13,7 +13,7 @@ const filterKinds: Record<Exclude<InboxFilter, 'all'>, InboxItem['kind'][]> = {
   other: ['client', 'walk_in']
 };
 
-export function useNotifications(userId: string, filter: InboxFilter) {
+export function useNotifications(userId: string, filter: InboxFilter, unreadOnly: boolean) {
   const { stream } = useApp();
   const [page, setPage] = useState(0);
   const [inbox, setInbox] = useState<{
@@ -22,6 +22,7 @@ export function useNotifications(userId: string, filter: InboxFilter) {
     unread: number;
     page: number;
     filter: InboxFilter;
+    unreadOnly: boolean;
   }>();
   const [failed, setFailed] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -42,6 +43,7 @@ export function useNotifications(userId: string, filter: InboxFilter) {
     let notificationsQuery = supabase.from('notifications').select('*', { count: 'exact' })
       .eq('recipient_id', userId);
     if (filter !== 'all') notificationsQuery = notificationsQuery.in('kind', filterKinds[filter]);
+    if (unreadOnly) notificationsQuery = notificationsQuery.is('read_at', null);
     const [list, unread] = await Promise.all([
       notificationsQuery.order('created_at', { ascending: false }).order('id', { ascending: false })
         .range(start, start + pageSize - 1).abortSignal(signal),
@@ -62,8 +64,15 @@ export function useNotifications(userId: string, filter: InboxFilter) {
     }
     failures.current = 0;
     setFailed(false);
-    setInbox({ rows: list.data, count: list.count ?? 0, unread: unread.count ?? 0, page: index, filter });
-  }, [userId, stream, filter]);
+    setInbox({
+      rows: list.data,
+      count: list.count ?? 0,
+      unread: unread.count ?? 0,
+      page: index,
+      filter,
+      unreadOnly
+    });
+  }, [userId, stream, filter, unreadOnly]);
 
   useEffect(() => {
     currentPage.current = page;
