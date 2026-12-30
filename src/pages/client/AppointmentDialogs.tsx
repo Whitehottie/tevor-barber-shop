@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { CalendarDays, Clock, Globe2, LoaderCircle, NotebookPen, Star, Timer, X } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { BarberAvatar } from '../../components/BarberAvatar';
@@ -26,12 +26,13 @@ export function BookingStatus({ status }: { status: Appointment['status'] }) {
 
 type DialogProps = { booking: ClientBooking; close: () => void };
 
-export function AppointmentDialog({ title, close, busy, children, header }: {
+export function AppointmentDialog({ title, close, busy, children, header, contentRef }: {
   header?: ReactNode;
   title: string;
   close: () => void;
   busy?: boolean;
   children: ReactNode;
+  contentRef?: RefObject<HTMLDivElement>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -46,7 +47,7 @@ export function AppointmentDialog({ title, close, busy, children, header }: {
       className="client-appointment-dialog m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-0 text-sm text-slate-950 shadow-2xl backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm"
       onCancel={event => { event.preventDefault(); if (!busy) close(); }}
       onClick={event => { if (!busy && event.target === event.currentTarget) close(); }}>
-      <div className="[overflow-wrap:anywhere]">
+      <div ref={contentRef} className="[overflow-wrap:anywhere]">
         {header ?? (
           <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white py-2 pl-5 pr-3 sm:pl-6">
             <h2 id="client-dialog-heading">{title}</h2>

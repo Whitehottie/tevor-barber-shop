@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useOutletContext, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { Eye, Trash2 } from 'lucide-react';
 import { useFeedback } from '../../components/ActionFeedback';
 import { BookingMenu } from '../../components/BookingMenu';
@@ -17,12 +17,17 @@ function displayTime(time: string) {
 export function ScheduleStatusPage() {
   const { status } = useParams();
   const { key: locationKey } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const { users, services, loading, deleteAppointments } = useApp();
   const { confirmAction } = useFeedback();
   const { shopAppointments } = useOutletContext<ScheduleContext>();
   const group = getScheduleStatus(status);
+  const requestedBooking = searchParams.get('booking');
   useEffect(() => { setDetailsId(null); }, [locationKey]);
+  useEffect(() => {
+    if (requestedBooking) setDetailsId(requestedBooking);
+  }, [requestedBooking]);
   if (status === 'upcoming') return <Navigate to="/provider/appointments/active" replace />;
   if (!group) return <Navigate to="/provider/appointments/pending" replace />;
 
@@ -35,9 +40,18 @@ export function ScheduleStatusPage() {
     ));
   const selected = rows.find(appointment => appointment.id === detailsId);
 
+  function closeDetails() {
+    setDetailsId(null);
+    if (requestedBooking) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('booking');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }
+
   return (
     <section className="admin-panel text-slate-900" aria-label={`${group.label} appointments list`}>
-      {selected && <AppointmentDetailsDialog appointment={selected} close={() => setDetailsId(null)} />}
+      {selected && <AppointmentDetailsDialog appointment={selected} close={closeDetails} />}
       <div className="user-nav barber-appointment-tabs">
         <nav aria-label="Appointment status">
           {appointmentFilters.map(item => (

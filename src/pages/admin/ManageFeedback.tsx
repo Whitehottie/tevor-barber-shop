@@ -1,7 +1,7 @@
 import { useFeedback } from '../../components/ActionFeedback';
-import { useMemo, useRef, useState } from 'react';
-import { Ellipsis, Star, Trash2 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Ellipsis, Eye, Star, Trash2, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../data/store';
 import type { AppointmentFeedback } from '../../data/types';
 import { computeFeedbackStats, formatAverageRating } from '../../lib/feedback';
@@ -62,11 +62,13 @@ function RatingSummary({ reviews }: { reviews: AppointmentFeedback[] }) {
 function ClientReview({
   review,
   canDelete = true,
-  showBarber = true
+  showBarber = true,
+  onView
 }: {
   review: AppointmentFeedback;
   canDelete?: boolean;
   showBarber?: boolean;
+  onView: (review: AppointmentFeedback) => void;
 }) {
   const { deleteAppointmentFeedback } = useApp();
   const menu = useRef<HTMLDetailsElement>(null);
@@ -85,6 +87,11 @@ function ClientReview({
     });
   }
 
+  function view() {
+    if (menu.current) menu.current.open = false;
+    onView(review);
+  }
+
   return (
     <li className={canDelete ? 'client-review' : 'client-review client-review-readonly'}>
       <span className="admin-avatar" aria-hidden="true">{initials(client)}</span>
@@ -100,15 +107,81 @@ function ClientReview({
         </p>
       </div>
       <time dateTime={review.createdAt}>{reviewDate.format(new Date(review.createdAt))}</time>
-      {canDelete && (
-        <details ref={menu} className="review-menu">
-          <summary aria-label={`More actions for ${client}`}><Ellipsis aria-hidden="true" /></summary>
-          <button type="button" onClick={remove}>
-            <Trash2 size={16} aria-hidden="true" />Delete review
+      <details ref={menu} className="review-menu">
+        <summary aria-label={`More actions for ${client}`}><Ellipsis aria-hidden="true" /></summary>
+        <div className="review-menu-actions">
+          <button type="button" className="review-menu-view" aria-haspopup="dialog" onClick={view}>
+            <Eye size={16} aria-hidden="true" />View feedback
           </button>
-        </details>
-      )}
+          {canDelete && <button type="button" className="review-menu-delete" onClick={remove}>
+            <Trash2 size={16} aria-hidden="true" />Delete review
+          </button>}
+        </div>
+      </details>
     </li>
+  );
+}
+
+function FeedbackDetailsDialog({
+  review,
+  showBarber,
+  close
+}: {
+  review: AppointmentFeedback;
+  showBarber: boolean;
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const client = review.clientName.trim() || 'Client';
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  function dismiss() {
+    dialog.current?.close();
+    close();
+  }
+
+  return (
+    <dialog ref={dialog} aria-labelledby="feedback-detail-title"
+      onCancel={event => { event.preventDefault(); dismiss(); }}
+      onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
+      className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-gray-200 bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-slate-950/50">
+      <header className="flex items-start justify-between gap-3 border-b border-gray-200 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Client feedback</p>
+          <h2 id="feedback-detail-title" className="mt-0.5 break-words text-lg font-bold">{client}</h2>
+        </div>
+        <button type="button" autoFocus aria-label="Close feedback details" onClick={dismiss}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gray-500 hover:bg-gray-100">
+          <X aria-hidden="true" />
+        </button>
+      </header>
+      <div className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <ReviewStars rating={review.rating} />
+          <strong>{review.rating}/5</strong>
+        </div>
+        {showBarber && review.barberName && (
+          <p className="text-sm text-gray-600">Barber: <strong className="text-gray-900">{review.barberName}</strong></p>
+        )}
+        <section>
+          <h3 className="text-sm font-semibold text-gray-600">Comment</h3>
+          <p className="mt-1 whitespace-pre-wrap break-words leading-5">
+            {review.comment?.trim() || 'No written comment was provided for this rating.'}
+          </p>
+        </section>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-gray-200 pt-3 text-sm">
+          <dt className="text-gray-600">Submitted</dt>
+          <dd className="text-right font-medium">{reviewDate.format(new Date(review.createdAt))}</dd>
+          <dt className="text-gray-600">Source</dt>
+          <dd className="text-right font-medium">{review.appointmentId ? 'Completed booking' : 'Added by admin'}</dd>
+        </dl>
+      </div>
+    </dialog>
   );
 }
 
@@ -116,7 +189,6 @@ export function FeedbackView({
   feedback,
   loading,
   error,
-  allPath,
   canDelete = true,
   showBarber = true,
   emptyMessage = 'No reviews yet.'
@@ -124,28 +196,38 @@ export function FeedbackView({
   feedback: AppointmentFeedback[];
   loading: boolean;
   error: string;
-  allPath: string;
   canDelete?: boolean;
   showBarber?: boolean;
   emptyMessage?: string;
 }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const booking = params.get('booking');
   const [sort, setSort] = useState('newest');
+  const [selectedReview, setSelectedReview] = useState<AppointmentFeedback | null>(null);
 
-  const reviews = useMemo(() => feedback.filter(review => !booking || review.appointmentId === booking).sort((a, b) => {
+  const reviews = useMemo(() => [...feedback].sort((a, b) => {
     const newest = Date.parse(b.createdAt) - Date.parse(a.createdAt);
     if (sort === 'highest') return b.rating - a.rating || newest;
     if (sort === 'lowest') return a.rating - b.rating || newest;
     return sort === 'oldest' ? -newest : newest;
-  }), [feedback, sort, booking]);
+  }), [feedback, sort]);
+
+  const linkedReview = booking ? reviews.find(item => item.appointmentId === booking) ?? null : null;
+  const activeReview = booking ? linkedReview : selectedReview;
+
+  function closeFeedback() {
+    setSelectedReview(null);
+    if (booking) {
+      const nextParams = new URLSearchParams(params);
+      nextParams.delete('booking');
+      setParams(nextParams, { replace: true });
+    }
+  }
 
   return (
     <div className="admin-page admin-feedback">
       {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700" role="alert">{error}</p>}
-      {booking ? <Link to={allPath} className="font-semibold text-amber-800 hover:underline">← Show all feedback</Link>
-        : <RatingSummary reviews={reviews} />}
-
+      <RatingSummary reviews={reviews} />
       <section className="admin-panel feedback-reviews" aria-labelledby="reviews-title">
         <div className="feedback-toolbar">
           <h2 id="reviews-title">Client reviews</h2>
@@ -161,7 +243,8 @@ export function FeedbackView({
         {reviews.length > 0 ? (
           <ul>
             {reviews.map(review => (
-              <ClientReview key={review.id} review={review} canDelete={canDelete} showBarber={showBarber} />
+              <ClientReview key={review.id} review={review} canDelete={canDelete} showBarber={showBarber}
+                onView={setSelectedReview} />
             ))}
           </ul>
         ) : (
@@ -170,6 +253,10 @@ export function FeedbackView({
           </p>
         )}
       </section>
+      {activeReview && (
+        <FeedbackDetailsDialog review={activeReview} showBarber={showBarber}
+          close={closeFeedback} />
+      )}
     </div>
   );
 }
@@ -184,7 +271,6 @@ export function ManageFeedback() {
       feedback={appointmentFeedback}
       loading={loading}
       error={error}
-      allPath="/admin/feedback"
     />
   );
 }

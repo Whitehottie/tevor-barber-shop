@@ -22,30 +22,6 @@ body:has(.client-appointment-dialog[open]) { overflow: hidden; }
   .booking-receipt footer button { margin-top: 0.75rem; }
 }
 
-@media print {
-  body:has(> dialog[open] .booking-receipt) > :not(dialog[open]),
-  .client-appointment-dialog:has(.booking-receipt) button,
-  .client-appointment-dialog:has(.booking-receipt)::backdrop {
-    display: none;
-  }
-  .client-appointment-dialog:has(.booking-receipt) {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    break-inside: avoid;
-    box-shadow: none;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-  .client-appointment-dialog:has(.booking-receipt) header {
-    position: static;
-    background: white;
-    border-bottom: 1px solid #d4d9e1;
-    color: black;
-  }
-  .client-appointment-dialog:has(.booking-receipt) header :is(p, svg) { color: #854d0e; }
-}
-
 .visit-schedule {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr;

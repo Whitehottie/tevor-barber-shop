@@ -4,12 +4,25 @@ import type { Database } from './database.types';
 import { supabase } from './supabase';
 
 export type InboxItem = Database['public']['Tables']['notifications']['Row'];
+export type InboxFilter = 'all' | 'appointments' | 'feedback' | 'other';
 export const pageSize = 20;
 
-export function useNotifications(userId: string) {
+const filterKinds: Record<Exclude<InboxFilter, 'all'>, InboxItem['kind'][]> = {
+  appointments: ['booked', 'confirmed', 'cancelled', 'completed', 'rescheduled', 'reminder'],
+  feedback: ['feedback'],
+  other: ['client', 'walk_in']
+};
+
+export function useNotifications(userId: string, filter: InboxFilter) {
   const { stream } = useApp();
   const [page, setPage] = useState(0);
-  const [inbox, setInbox] = useState<{ rows: InboxItem[]; count: number; unread: number; page: number }>();
+  const [inbox, setInbox] = useState<{
+    rows: InboxItem[];
+    count: number;
+    unread: number;
+    page: number;
+    filter: InboxFilter;
+  }>();
   const [failed, setFailed] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -26,9 +39,11 @@ export function useNotifications(userId: string) {
     const { signal } = controller;
     const index = currentPage.current;
     const start = index * pageSize;
+    let notificationsQuery = supabase.from('notifications').select('*', { count: 'exact' })
+      .eq('recipient_id', userId);
+    if (filter !== 'all') notificationsQuery = notificationsQuery.in('kind', filterKinds[filter]);
     const [list, unread] = await Promise.all([
-      supabase.from('notifications').select('*', { count: 'exact' }).eq('recipient_id', userId)
-        .order('created_at', { ascending: false }).order('id', { ascending: false })
+      notificationsQuery.order('created_at', { ascending: false }).order('id', { ascending: false })
         .range(start, start + pageSize - 1).abortSignal(signal),
       supabase.from('notifications').select('id', { head: true, count: 'exact' })
         .eq('recipient_id', userId).is('read_at', null).abortSignal(signal)
@@ -47,8 +62,8 @@ export function useNotifications(userId: string) {
     }
     failures.current = 0;
     setFailed(false);
-    setInbox({ rows: list.data, count: list.count ?? 0, unread: unread.count ?? 0, page: index });
-  }, [userId, stream]);
+    setInbox({ rows: list.data, count: list.count ?? 0, unread: unread.count ?? 0, page: index, filter });
+  }, [userId, stream, filter]);
 
   useEffect(() => {
     currentPage.current = page;

@@ -24,7 +24,6 @@ export function BarberFeedback() {
       feedback={myFeedback}
       loading={loading}
       error={error}
-      allPath="/provider/feedback"
       canDelete={false}
       showBarber={false}
       emptyMessage="No reviews from your clients yet."

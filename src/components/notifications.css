@@ -31,11 +31,23 @@
 }
 .admin-topbar .inbox-history:not([open]) { display: none; }
 .inbox-history {
+  display: flex;
+  flex-direction: column;
   margin: auto;
   width: min(34rem, 100vw - 1.5rem);
+  height: min(85dvh, 36rem);
   max-height: 85dvh;
   padding: 0;
+  overflow: hidden;
 }
+.inbox-history .inbox-header {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  padding-block: 0.75rem;
+}
+.inbox-history .inbox-header > div { display: grid; gap: 0.125rem; }
+.inbox-history .inbox-header p { margin: 0; line-height: 1.2; }
 .inbox-history::backdrop { background: #0f172a70; backdrop-filter: blur(3px); }
 .inbox-panel svg { width: 1.0625rem; height: 1.0625rem; flex: none; }
 .inbox-header, .inbox-paging {
@@ -49,6 +61,27 @@
 .inbox-header > div { margin-right: auto; }
 .inbox-header strong { font-size: 1rem; }
 .inbox-header p, .inbox-time { font-size: 0.75rem; color: #64748b; }
+.inbox-filters {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  overflow: hidden;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+.inbox-filters button {
+  flex: none;
+  min-height: 2rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 9999px;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.inbox-filters button:hover { background: #f1f5f9; }
+.inbox-filters button[aria-pressed="true"] { background: #fff1c2; color: #784100; }
 .inbox-panel button:disabled { opacity: 0.5; }
 .inbox-action, .inbox-link, .inbox-icon {
   display: inline-flex;
@@ -64,7 +97,25 @@
 .inbox-link, .inbox-paging { border-top: 1px solid #e2e8f0; min-height: 2.875rem; justify-content: center; }
 .inbox-icon { width: 2.125rem; flex: none; border-radius: 0.5rem; color: #475569; }
 .inbox-icon:hover { background: #ffedbb; color: #814000; }
-.inbox-items { overflow: auto; overscroll-behavior: contain; }
+.inbox-history .inbox-items {
+  flex: 1;
+  min-height: 0;
+}
+.inbox-items {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-width: thin;
+}
+.inbox-items::-webkit-scrollbar { width: 6px; }
+.inbox-items::-webkit-scrollbar-track { background: transparent; }
+.inbox-items::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: #cbd5e1;
+  background-clip: padding-box;
+}
+.inbox-items::-webkit-scrollbar-thumb:hover { background-color: #94a3b8; }
 .inbox-items li { display: flex; align-items: center; padding-right: 0.625rem; }
 .inbox-items li + li { border-top: 1px solid #edf0f3; }
 .inbox-items li.is-unread { background: #fffbef; }

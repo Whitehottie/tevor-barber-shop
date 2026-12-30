@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { UserRole } from '../data/types';
 import { bookingDate } from '../pages/admin/dashboardUtils';
-import { pageSize, useNotifications, type InboxItem } from '../lib/useNotifications';
+import { pageSize, useNotifications, type InboxFilter, type InboxItem } from '../lib/useNotifications';
 import './notifications.css';
 
 const icons = {
@@ -16,7 +16,12 @@ const icons = {
 
 function destination(role: UserRole, item: InboxItem) {
   const id = encodeURIComponent(item.target_id);
-  if (role === 'provider') return '/provider/appointment/' + id;
+  if (role === 'provider') {
+    if (item.kind === 'feedback') return '/provider/feedback?booking=' + id;
+    return item.kind === 'booked'
+      ? '/provider/appointments/all?booking=' + id
+      : '/provider/appointment/' + id;
+  }
   if (role === 'client') return '/client/appointments?booking=' + id + (item.kind === 'completed' ? '&rate=1' : '');
   if (item.kind === 'client') return '/admin/users?tab=clients&client=' + id;
   if (item.kind === 'walk_in') return '/admin/barber-records?profile=' + id;
@@ -36,7 +41,8 @@ function elapsed(iso: string) {
 type Props = { userId: string; role: UserRole; pending: number; bookingsPath: string };
 
 export function Notifications({ userId, role, pending, bookingsPath }: Props) {
-  const { inbox, page, setPage, load, failed, markRead, saving, saveError } = useNotifications(userId);
+  const [filter, setFilter] = useState<InboxFilter>('all');
+  const { inbox, page, setPage, load, failed, markRead, saving, saveError } = useNotifications(userId, filter);
   const menu = useRef<HTMLDetailsElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -49,6 +55,7 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
   function closeHistory() {
     dialog.current?.close();
     setPage(0);
+    setFilter('all');
     setExpanded(false);
   }
 
@@ -59,7 +66,9 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
   }
 
   function content(history: boolean) {
-    const rows = inbox?.page === page ? inbox.rows.slice(0, history ? pageSize : 5) : undefined;
+    const rows = inbox?.filter === filter && inbox.page === page
+      ? inbox.rows.slice(0, history ? pageSize : 5)
+      : undefined;
     return (
       <>
         <div className="inbox-header">
@@ -72,21 +81,42 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
               <CheckCheck aria-hidden="true" />Mark all as read
             </button>
           )}
+          {!history && !!inbox?.count && <button type="button" className="inbox-action" onClick={() => {
+            if (menu.current) menu.current.open = false;
+            setExpanded(true);
+          }}>View all notifications <ChevronRight aria-hidden="true" /></button>}
           {history && <button type="button" aria-label="Close notifications" className="inbox-icon"
             onClick={closeHistory}><X aria-hidden="true" /></button>}
         </div>
+        {history && (
+          <div className="inbox-filters" role="group" aria-label="Filter notifications">
+            {([
+              ['all', 'All notifications'],
+              ['appointments', 'Appointments'],
+              ['feedback', 'Feedback'],
+              ['other', 'Other']
+            ] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={filter === value}
+                onClick={() => { setPage(0); setFilter(value); }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {failed && <div role="alert" className="inbox-error">
           Could not refresh notifications. <button type="button" onClick={() => void load()}>Retry</button>
         </div>}
         {saveError && <div role="alert" className="inbox-error">Could not mark as read. Please try again.</div>}
-        {!rows && !failed && <p className="inbox-empty" role="status">Loading notifications…</p>}
+        {!rows && <p className="inbox-empty" role="status">
+          {failed ? 'Notifications unavailable.' : 'Loading notifications…'}
+        </p>}
         {failed && !inbox && <Link className="inbox-link" to={bookingsPath}>
           {pending ? pending + ' awaiting confirmation' : 'View appointments'} <ChevronRight aria-hidden="true" />
         </Link>}
         {rows?.length === 0 && <div className="inbox-empty">
           <Bell aria-hidden="true" />
           <strong>No notifications yet</strong>
-          <p>New updates will appear here.</p>
+          <p>{filter === 'all' ? 'New updates will appear here.' : 'Try another filter to see more notifications.'}</p>
         </div>}
         {!!rows?.length && (
           <ul className="inbox-items" key={page}>
@@ -112,11 +142,7 @@ export function Notifications({ userId, role, pending, bookingsPath }: Props) {
             })}
           </ul>
         )}
-        {!history && !!inbox?.count && <button type="button" className="inbox-link" onClick={() => {
-          if (menu.current) menu.current.open = false;
-          setExpanded(true);
-        }}>View all notifications <ChevronRight aria-hidden="true" /></button>}
-        {history && inbox && inbox.count > pageSize && (
+        {history && inbox?.filter === filter && inbox.count > pageSize && (
           <div className="inbox-paging">
             <button type="button" aria-label="Previous page" className="inbox-icon" disabled={!page}
               onClick={() => setPage(page - 1)}><ChevronLeft aria-hidden="true" /></button>

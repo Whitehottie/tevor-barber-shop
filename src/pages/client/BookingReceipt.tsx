@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, Clock, Printer, Ticket, X } from 'lucide-react';
+import { CalendarDays, Clock, Download, Ticket, X } from 'lucide-react';
 import { useApp } from '../../data/store';
 import { formatQueueNumber, needsBarberConfirmation } from '../../lib/appointmentStatus';
 import { formatDisplayDate } from '../../lib/bookingConstants';
@@ -27,6 +27,9 @@ export function ReceiptButton({ id, label = 'View receipt', className }: {
 
 export function BookingReceipt({ id, close }: { id: string; close: () => void }) {
   const { currentUser, appointments, barbers, services } = useApp();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [savingImage, setSavingImage] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const appointment = appointments.find(item =>
     item.id === id && item.ownerId === currentUser?.id && !item.hiddenFromClient
   );
@@ -42,9 +45,46 @@ export function BookingReceipt({ id, close }: { id: string; close: () => void })
     : status === 'completed' ? 'This appointment has been completed.'
     : 'This appointment was cancelled. This receipt is no longer valid for check-in.';
 
-  // Keep the receipt outside the page so only the dialog is included when printing.
+  async function saveAsPng() {
+    const content = contentRef.current;
+    if (!content || savingImage) return;
+
+    setSavingImage(true);
+    setSaveError('');
+    try {
+      const { default: html2canvas } = await import('html2canvas');
+      const canvas = await html2canvas(content, {
+        backgroundColor: '#ffffff',
+        scale: Math.max(window.devicePixelRatio, 2),
+        useCORS: true,
+        onclone: clonedDocument => {
+          clonedDocument.querySelectorAll('[data-receipt-export-control]').forEach(element => element.remove());
+        }
+      });
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(image => {
+          if (image) resolve(image);
+          else reject(new Error('The browser could not encode the receipt as PNG.'));
+        }, 'image/png');
+      });
+      const link = document.createElement('a');
+      const queue = formatQueueNumber(queueNumber);
+      const filename = queue === '—' ? id : queue.toLowerCase();
+      const imageUrl = URL.createObjectURL(blob);
+      link.download = `tevor-booking-receipt-${filename}.png`;
+      link.href = imageUrl;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
+    } catch (error) {
+      console.error('Failed to save booking receipt as PNG:', error);
+      setSaveError('Could not save the receipt as PNG. Please try again.');
+    } finally {
+      setSavingImage(false);
+    }
+  }
+
   return createPortal(
-    <AppointmentDialog title="Booking receipt" close={close} header={
+    <AppointmentDialog title="Booking receipt" close={close} contentRef={contentRef} header={
       <header className="sticky top-0 z-10 flex items-center gap-3 bg-[#191718] py-4 pl-4 pr-2 text-white sm:pl-6 sm:pr-4">
         <img src="/tevor-logo.png" alt="" className="h-11 w-11 shrink-0 rounded-full" />
         <div>
@@ -53,7 +93,7 @@ export function BookingReceipt({ id, close }: { id: string; close: () => void })
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <Ticket className="hidden text-amber-400 min-[400px]:block print:block" size={24} aria-hidden="true" />
-          <button type="button" onClick={close} aria-label="Close"
+          <button type="button" onClick={close} aria-label="Close" data-receipt-export-control
             className="grid h-10 w-10 place-items-center rounded-lg text-white hover:bg-white/10">
             <X size={20} aria-hidden="true" />
           </button>
@@ -97,9 +137,11 @@ export function BookingReceipt({ id, close }: { id: string; close: () => void })
         <footer className="border-t border-dashed border-slate-300 px-4 py-4 text-center sm:px-6">
           <p className="font-medium" role="status">{message}</p>
           <p className="mt-1 text-xs text-slate-500">This receipt does not confirm payment.</p>
-          <button type="button" onClick={() => window.print()}
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 font-semibold hover:bg-amber-500">
-            <Printer size={17} aria-hidden="true" /> Print / Save PDF
+          {saveError && <p className="mt-3 text-sm text-red-700" role="alert">{saveError}</p>}
+          <button type="button" onClick={() => void saveAsPng()} disabled={savingImage}
+            data-receipt-export-control
+            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 font-semibold hover:bg-amber-500 disabled:cursor-wait disabled:opacity-70">
+            <Download size={17} aria-hidden="true" /> {savingImage ? 'Saving PNG…' : 'Save as PNG'}
           </button>
         </footer>
       </article>
